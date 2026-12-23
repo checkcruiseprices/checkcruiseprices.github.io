@@ -17,6 +17,15 @@
       "category": "travel",
       "versions": [
         {
+          "version": "1.4",
+          "buildVersion": "5",
+          "date": "2026-12-23",
+          "localizedDescription": "A quoting tool for Royal Caribbean and Carnival, and a list of rooms to check.",
+          "downloadURL": "https://checkcruiseprices.github.io/app/CruisePrices-1.4.ipa",
+          "size": 731077,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "1.3",
           "buildVersion": "4",
           "date": "2026-12-23",
