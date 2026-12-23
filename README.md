@@ -6,3 +6,6 @@ Link details sit after `#`, so they stay in the visitor's browser and are never 
 
 `app/` is a SideStore source for the Cruise Prices iPhone app: `source.json`, the install file it points to, and the icon.
 For a new version, add its `.ipa` and put a new entry first in `versions` (version, build and size must match the file).
+
+`app/alerts/` is a page for the iPhone Home Screen that receives the owner's own tracker alerts (web push). It holds nothing private: a
+one-time code from the app connects it. Its address and `id` must stay the same, or connected phones stop getting alerts.
