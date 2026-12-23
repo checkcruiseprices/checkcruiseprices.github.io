@@ -1,0 +1,38 @@
+{
+  "name": "Check Cruise Prices",
+  "identifier": "io.github.checkcruiseprices.source",
+  "subtitle": "The Cruise Prices app",
+  "iconURL": "https://checkcruiseprices.github.io/app/icon.png",
+  "website": "https://checkcruiseprices.github.io",
+  "tintColor": "#0E6E7C",
+  "apps": [
+    {
+      "name": "Cruise Prices",
+      "bundleIdentifier": "com.justinevans.cruiseprices",
+      "developerName": "Check Cruise Prices",
+      "subtitle": "Personal companion to the price tracker",
+      "localizedDescription": "A private companion app for the Check Cruise Prices tracker. Signing in needs a code sent to the owner's inbox, so it isn't useful to anyone else.",
+      "iconURL": "https://checkcruiseprices.github.io/app/icon.png",
+      "tintColor": "#0E6E7C",
+      "category": "travel",
+      "versions": [
+        {
+          "version": "1.1",
+          "buildVersion": "2",
+          "date": "2026-12-23",
+          "localizedDescription": "Tracker updates in the app, with alerts through ntfy.",
+          "downloadURL": "https://checkcruiseprices.github.io/app/CruisePrices-1.1.ipa",
+          "size": 515011,
+          "minOSVersion": "17.0"
+        }
+      ],
+      "appPermissions": {
+        "entitlements": [],
+        "privacy": {
+          "NSFaceIDUsageDescription": "Keeps your clients' bookings private."
+        }
+      }
+    }
+  ],
+  "news": []
+}
