@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Cruise Alerts</title>
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="apple-mobile-web-app-title" content="Cruise Alerts">
+<meta name="theme-color" content="#0B3D5C">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+  :root { color-scheme: light dark; --bg:#EEF3F6; --card:#fff; --ink:#18202B; --muted:#5B6B7A; --line:#C9D5DE; --btn:#0E6E7C; --on:#fff; --bad:#A3341F; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0D1418; --card:#1A2429; --ink:#EEF3F6; --muted:#9DB0BC; --line:#3A4950; --btn:#7FD1CB; --on:#0D1418; --bad:#FF9D8A; } }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:17px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif; }
+  main { max-width:520px; margin:0 auto; padding:calc(env(safe-area-inset-top) + 28px) 20px calc(env(safe-area-inset-bottom) + 28px); }
+  img { width:64px; height:64px; border-radius:14px; display:block; }
+  h1 { font-size:28px; line-height:1.2; margin:16px 0 8px; }
+  p { margin:0 0 16px; }
+  ol { margin:0 0 16px; padding-left:24px; } li { margin-bottom:10px; }
+  .muted { color:var(--muted); font-size:15px; }
+  .bad { color:var(--bad); }
+  label { display:block; font-weight:600; margin-bottom:6px; }
+  input { width:100%; padding:14px; border:1px solid var(--line); border-radius:12px; background:var(--card); color:var(--ink); font:17px ui-monospace,Menlo,monospace; margin-bottom:14px; }
+  button, .btn { display:block; width:100%; padding:15px; border:0; border-radius:12px; background:var(--btn); color:var(--on); font-family:inherit; font-size:17px; font-weight:600; text-align:center; text-decoration:none; margin-bottom:12px; }
+  .second { background:var(--card); color:var(--btn); border:1px solid var(--line); }
+  button[disabled] { opacity:.55; }
+  [hidden] { display:none; }
+</style>
+</head>
+<body>
+<main>
+  <img src="icon-180.png" alt="">
+  <section id="install" hidden>
+    <h1>Add this page to your Home Screen</h1>
+    <p>iPhone only allows alerts from a page that's on the Home Screen.</p>
+    <ol>
+      <li>In Safari, tap the Share button. You may need to tap the ••• button first.</li>
+      <li>Tap <b>Add to Home Screen</b>, then <b>Add</b>. If you see <b>Open as Web App</b>, leave it on.</li>
+      <li>Open <b>Cruise Alerts</b> from your Home Screen.</li>
+    </ol>
+  </section>
+  <section id="code" hidden>
+    <h1>Connect this phone</h1>
+    <p>In Cruise Prices, open Settings, then Phone alerts, and copy your private code. Paste it here.</p>
+    <form id="codeForm">
+      <label for="codeBox">Private code</label>
+      <input id="codeBox" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
+      <button id="next">Continue</button>
+    </form>
+  </section>
+  <section id="allow" hidden>
+    <h1>Turn on alerts</h1>
+    <p>The code works. iPhone will ask if Cruise Alerts can send you notifications. Tap <b>Allow</b>.</p>
+    <button id="turnOn">Turn on alerts</button>
+  </section>
+  <section id="done" hidden>
+    <h1>This phone is connected</h1>
+    <p>Alerts from your price tracker appear here even when everything is closed.</p>
+    <a class="btn" href="cruiseprices://updates">Open Cruise Prices</a>
+    <button class="second" id="test">Send a test alert</button>
+    <p class="muted">Keep this page on your Home Screen. Removing it stops the alerts.</p>
+  </section>
+  <section id="blocked" hidden>
+    <h1>Notifications are off</h1>
+    <p>On your iPhone, open Settings, then Notifications, then Cruise Alerts, and turn on <b>Allow Notifications</b>. Then open this page again.</p>
+  </section>
+  <p id="msg" role="status" aria-live="polite"></p>
+</main>
+<script>
+// Nothing private is in this page. The code comes from the signed-in app, works once, and ties this phone to the tracker.
+const BRIDGE = "https://script.google.com/macros/s/AKfycbxam4-p1bRYMHGRMrJpTtb6AX9nedK7600hUHAcIf9jHfEB8RnOgf8NcQTLMVfjExlU/exec";
+const $ = id => document.getElementById(id);
+let code = "", key = "", reg = null, sub = null;
+
+function show(id) { document.querySelectorAll("section").forEach(s => s.hidden = s.id !== id); }
+function say(text, bad) { $("msg").textContent = text || ""; $("msg").className = bad ? "bad" : "muted"; }
+async function ask(app, body) {
+  let r;
+  try { r = await (await fetch(BRIDGE, {method: "POST", headers: {"Content-Type": "text/plain;charset=utf-8"}, body: JSON.stringify({app, ...body})})).json(); }
+  catch (e) { throw new Error("Couldn't reach the tracker. Check your connection and try again."); }
+  if (r.error) throw new Error(r.error === "bad token" || r.error === "signed_out" ? "The tracker isn't ready for this page yet." : r.error);
+  return r;
+}
+async function busy(button, text, work) {
+  button.disabled = true; say(text);
+  try { await work(); } catch (e) { say(e.message, true); }
+  button.disabled = false;
+}
+const bytes = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4)), c => c.charCodeAt(0));
+
+$("codeForm").addEventListener("submit", e => {
+  e.preventDefault();
+  code = $("codeBox").value.trim();
+  if (!code) return say("Paste the code first.", true);
+  busy($("next"), "Checking the code…", async () => { key = (await ask("alerts_key", {code})).key; say(""); show("allow"); });
+});
+
+$("turnOn").addEventListener("click", () => {
+  const allowed = Notification.requestPermission();              // iPhone wants this straight from the tap
+  busy($("turnOn"), "", async () => {
+    if (await allowed !== "granted") { show("blocked"); return; }
+    say("Connecting…");
+    const old = await reg.pushManager.getSubscription();
+    if (old) await old.unsubscribe();
+    sub = await reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: bytes(key)});
+    await ask("alerts_connect", {code, sub: sub.toJSON()});
+    show("done"); say("Connected. Now send a test alert.");
+  });
+});
+
+$("test").addEventListener("click", () => busy($("test"), "Sending…", async () => {
+  await ask("alerts_test", {endpoint: sub.endpoint});
+  say("Sent. It should appear within a few seconds, also if you lock your phone.");
+}));
+
+(async () => {
+  const onHome = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
+  if (!onHome || !("PushManager" in window) || !("serviceWorker" in navigator)) return show("install");
+  try { await navigator.serviceWorker.register("sw.js"); reg = await navigator.serviceWorker.ready; }
+  catch (e) { return say("This page didn't load fully. Close it and open it again.", true); }
+  if (Notification.permission === "denied") return show("blocked");
+  sub = await reg.pushManager.getSubscription();
+  if (!sub) return show("code");
+  show("done");
+  try {
+    if (!(await ask("alerts_check", {endpoint: sub.endpoint})).connected) { show("code"); say("This phone was disconnected from the tracker. Connect it again."); }
+  } catch (e) { say(e.message, true); }
+})();
+</script>
+</body>
+</html>

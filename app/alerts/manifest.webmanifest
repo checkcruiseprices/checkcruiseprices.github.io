@@ -1,0 +1,14 @@
+{
+  "name": "Cruise Alerts",
+  "short_name": "Cruise Alerts",
+  "id": "/app/alerts/",
+  "start_url": "/app/alerts/",
+  "scope": "/app/alerts/",
+  "display": "standalone",
+  "background_color": "#0B3D5C",
+  "theme_color": "#0B3D5C",
+  "icons": [
+    {"src": "icon-180.png", "sizes": "180x180", "type": "image/png"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"}
+  ]
+}
