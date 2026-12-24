@@ -17,6 +17,15 @@
       "category": "travel",
       "versions": [
         {
+          "version": "1.7",
+          "buildVersion": "8",
+          "date": "2026-12-24",
+          "localizedDescription": "Open CruisingPower: copies the reservation number and opens the site in Safari.",
+          "downloadURL": "https://checkcruiseprices.github.io/app/CruisePrices-1.7.ipa",
+          "size": 769612,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "1.6",
           "buildVersion": "7",
           "date": "2026-12-24",
