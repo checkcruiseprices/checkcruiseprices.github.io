@@ -17,6 +17,15 @@
       "category": "travel",
       "versions": [
         {
+          "version": "1.6",
+          "buildVersion": "7",
+          "date": "2026-12-24",
+          "localizedDescription": "See current price: opens a cruise on the cruise line's own site, with its discounts. Set discounts in Edit.",
+          "downloadURL": "https://checkcruiseprices.github.io/app/CruisePrices-1.6.ipa",
+          "size": 769082,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "1.5",
           "buildVersion": "6",
           "date": "2026-12-23",
