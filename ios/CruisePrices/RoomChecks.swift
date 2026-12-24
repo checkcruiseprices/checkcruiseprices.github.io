@@ -19,7 +19,7 @@ struct RoomCheck: Decodable, Identifiable, Hashable {
     }
     /// The booking this check is for, not just another cabin on the same sailing
     func isFor(_ c: Cruise) -> Bool {
-        guard matches(c), (discounts ?? []).isEmpty == c.discounts.isEmpty else { return false }
+        guard matches(c) else { return false }          // not by discounts: the list learns new ones only the next morning
         let n = c.guests.isEmpty ? (Int(c.adults) ?? 2) + c.kids.split(separator: ",").count : Int(c.guests) ?? 2
         guard n == adults + (children ?? 0) else { return false }
         return c.category.isEmpty || (categories ?? []).isEmpty || (categories ?? []).contains { $0.contains(c.category) }
