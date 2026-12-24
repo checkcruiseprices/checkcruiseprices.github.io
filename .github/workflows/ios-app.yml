@@ -64,11 +64,14 @@ jobs:
           # a blank screen makes a tiny file: wait until the app has drawn, then let it settle
           shot() {
             xcrun simctl launch --terminate-running-process "$DEV" com.justinevans.cruiseprices -demo $2
+            # two drawn screens 5 seconds apart: the first can still be the screen before
             for _ in $(seq 1 25); do
               sleep 2; xcrun simctl io "$DEV" screenshot --type=jpeg "shots/$1.jpg" 2>/dev/null
-              [ "$(stat -f%z "shots/$1.jpg")" -gt 95000 ] && break
+              [ "$(stat -f%z "shots/$1.jpg")" -gt 95000 ] || continue
+              sleep 5; xcrun simctl io "$DEV" screenshot --type=jpeg "shots/$1.jpg"
+              [ "$(stat -f%z "shots/$1.jpg")" -gt 95000 ] && return
             done
-            sleep 5; xcrun simctl io "$DEV" screenshot --type=jpeg "shots/$1.jpg"
+            echo "$1 never drew"
           }
           shot list ""
           shot detail "detail"

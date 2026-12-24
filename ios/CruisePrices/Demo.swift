@@ -26,7 +26,7 @@ enum Demo {
     static let cruises: [Cruise] = {
         let list: [[String: Any]] = [
             cruise(100001, ["guest": "Sam Rivera", "price": 2388.5, "low": 2388.5, "paid": 2640, "paid_first": 2700, "reprices": 1,
-                            "category": "XB", "others": ["Interior": 1702.1, "Ocean View": 2110.4, "Balcony": 2388.5, "Suite": 4120],
+                            "category": "XB", "rates": ["senior"], "state": "North Carolina", "others": ["Interior": 1702.1, "Ocean View": 2110.4, "Balcony": 2388.5, "Suite": 4120],
                             "history": history(2388.5, [320, 320, 262, 262, 262, 310, 310, 251, 251, 180, 180, 122, 122, 60, 60, 0]), "last_alert": day(0)]),
             cruise(100002, ["guest": "Pat Lindqvist", "line": "Norwegian", "ship": "Norwegian Gem", "sail": day(170), "cabin": "Inside",
                             "category": "IX", "adults": "", "guests": "2", "final_payment": day(12), "price": 2031.2, "paid": 2250, "paid_first": 2250,

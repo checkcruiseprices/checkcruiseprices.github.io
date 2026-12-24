@@ -32,6 +32,8 @@ struct Cruise: Decodable, Identifiable, Hashable {
     let checked, lastAlert, note: String
     let soldOut, confirmed, stopped, past, closed: Bool
     let history: [PricePoint]
+    let rates: [String]?            // "senior", "military", "police"; missing in a list saved by an older version
+    let state: String?
 
     var id: Int { row }
 }
@@ -84,6 +86,25 @@ struct UpdateList: Decodable {
     let updates: [Update]
 }
 
+/// Special rates the tracker checks, for the lines that publish them.
+enum Discount {
+    static let names = [(id: "senior", name: "Senior 55+"), (id: "military", name: "Military or veteran"), (id: "police", name: "Police, fire or EMT")]
+    static func offered(_ line: String) -> [(id: String, name: String)] {
+        switch line {
+        case "Royal Caribbean", "Celebrity": return names
+        case "Carnival": return names.filter { $0.id != "police" }
+        default: return []
+        }
+    }
+    static let states = ["Alabama", "Alaska", "Arizona", "Arkansas", "California", "Colorado", "Connecticut", "Delaware", "District of Columbia",
+        "Florida", "Georgia", "Hawaii", "Idaho", "Illinois", "Indiana", "Iowa", "Kansas", "Kentucky", "Louisiana", "Maine", "Maryland",
+        "Massachusetts", "Michigan", "Minnesota", "Mississippi", "Missouri", "Montana", "Nebraska", "Nevada", "New Hampshire", "New Jersey",
+        "New Mexico", "New York", "North Carolina", "North Dakota", "Ohio", "Oklahoma", "Oregon", "Pennsylvania", "Puerto Rico", "Rhode Island",
+        "South Carolina", "South Dakota", "Tennessee", "Texas", "Utah", "Vermont", "Virginia", "Washington", "West Virginia", "Wisconsin", "Wyoming",
+        "APO Military", "Alberta", "British Columbia", "Manitoba", "New Brunswick", "Newfoundland and Labrador", "Nova Scotia", "Ontario",
+        "Prince Edward Island", "Quebec", "Saskatchewan"]
+}
+
 struct QuestionList: Decodable {
     let questions: [Question]
     let subject, to, from: String
@@ -124,6 +145,11 @@ extension Cruise {
     }
 
     var title: String { label.isEmpty ? ship : label }
+
+    /// "Senior 55+", "North Carolina resident"
+    var discounts: [String] {
+        (rates ?? []).compactMap { r in Discount.names.first { $0.id == r }?.name } + (state.flatMap { $0.isEmpty ? nil : ["\($0) resident"] } ?? [])
+    }
     var who: String { guest.isEmpty ? (mine ? "" : email) : guest }
 
     var party: String {
