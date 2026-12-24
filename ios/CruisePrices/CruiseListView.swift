@@ -152,14 +152,22 @@ struct CruiseRow: View {
             VStack(alignment: .trailing, spacing: 3) {
                 if let p = c.roomPrice ?? c.price {
                     Text(Money.text(p, c.currency)).font(.headline.monospacedDigit())
+                    paid
                     status
                 } else {
                     Text(c.stopped ? "Stopped" : c.past ? "Sailed" : c.soldOut ? "Not on sale" : "No price").font(.subheadline).foregroundStyle(.secondary)
+                    paid
                 }
             }
         }
         .padding(.vertical, 2)
         .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder private var paid: some View {
+        if let p = cruise.paid {
+            Text("Paid \(Money.text(p, cruise.currency))").font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
+        }
     }
 
     @ViewBuilder private var status: some View {
@@ -170,7 +178,9 @@ struct CruiseRow: View {
             else if c.maybeSaving != nil { Text("Check room").fontWeight(.medium).foregroundStyle(Color.watch) }
             else if c.reachedTarget { Text("At your target").fontWeight(.semibold).foregroundStyle(Color.good) }
             else if c.signal && c.roomPrice == nil { Text("Lowest \(c.priceType)").foregroundStyle(.secondary) }
-            else if let paid = c.paid, c.comparable { Text("Paid \(Money.text(paid, c.currency))").foregroundStyle(.secondary) }
+            else if let paid = c.paid, c.comparable, let now = c.roomPrice {
+                Text(now - paid >= 1 ? "\(Money.text(now - paid, c.currency)) more" : "Same price").foregroundStyle(.secondary)
+            }
         }
         .font(.subheadline.monospacedDigit())
         .multilineTextAlignment(.trailing)

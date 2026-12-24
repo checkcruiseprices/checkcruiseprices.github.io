@@ -17,6 +17,13 @@ struct RoomCheck: Decodable, Identifiable, Hashable {
         let who = line == "CARNIVAL" ? "guest" : "adult", kids = children ?? 0
         return "\(adults) \(who)\(adults == 1 ? "" : "s")" + (kids == 0 ? "" : kids == 1 ? ", 1 child" : ", \(kids) children")
     }
+    /// The booking this check is for, not just another cabin on the same sailing
+    func isFor(_ c: Cruise) -> Bool {
+        guard matches(c), (discounts ?? []).isEmpty == c.discounts.isEmpty else { return false }
+        let n = c.guests.isEmpty ? (Int(c.adults) ?? 2) + c.kids.split(separator: ",").count : Int(c.guests) ?? 2
+        guard n == adults + (children ?? 0) else { return false }
+        return c.category.isEmpty || (categories ?? []).isEmpty || (categories ?? []).contains { $0.contains(c.category) }
+    }
     func matches(_ c: Cruise) -> Bool {
         let name = ["RCCL": "Royal Caribbean", "CELEBRITY": "Celebrity", "CARNIVAL": "Carnival"][line]
         return c.line == name && c.sail.hasPrefix(sailDate) && (c.ship == ship || c.ship.hasPrefix(ship) || ship.hasPrefix(c.ship)) && !c.stopped && !c.past
@@ -53,7 +60,7 @@ struct RoomChecksView: View {
         .navigationBarTitleDisplayMode(.inline)
         .task { await load() }
         .refreshable { await load() }
-        .fullScreenCover(isPresented: $viewing, onDismiss: { browser.closeAll() }) {
+        .fullScreenCover(isPresented: $viewing, onDismiss: { browser.closeAll(); Task { await store.refresh() } }) {
             NavigationStack {
                 BrowserView(browser: browser)
                     .ignoresSafeArea(.container, edges: .bottom)
@@ -65,11 +72,30 @@ struct RoomChecksView: View {
     }
 
     private func row(_ r: RoomCheck, _ today: String) -> some View {
-        let done = browser.checked[r.key] == today
+        let done = browser.checked[r.key] == today || r.captured == today
         return VStack(alignment: .leading, spacing: 3) {
             Text(r.ship).font(.headline).foregroundStyle(Color.primary)
             Text("\(Day.long(r.sailDate)) · \(r.party)").font(.subheadline).foregroundStyle(Color.secondary)
             if let c = r.categories, !c.isEmpty { Text("Room \(c.joined(separator: ", "))").font(.subheadline).foregroundStyle(Color.secondary) }
+            ForEach(store.cruises.filter(r.isFor)) { c in
+                HStack(alignment: .firstTextBaseline) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        if !c.who.isEmpty { Text(c.who).font(.subheadline) }
+                        if let p = c.paid { Text("Paid \(Money.text(p, c.currency))").font(.subheadline.monospacedDigit()).foregroundStyle(Color.secondary) }
+                    }
+                    Spacer(minLength: 12)
+                    VStack(alignment: .trailing, spacing: 1) {
+                        if let p = c.roomPrice {
+                            Text(Money.text(p, c.currency)).font(.headline.monospacedDigit())
+                            if let s = c.saving { Text("\(Money.text(s, c.currency)) less").font(.subheadline.weight(.semibold)).foregroundStyle(Color.good) }
+                        } else if let p = c.price {
+                            Text(Money.text(p, c.currency)).font(.headline.monospacedDigit())
+                            Text("Lowest \(c.priceType)").font(.subheadline).foregroundStyle(Color.secondary)
+                        }
+                    }
+                }
+                .foregroundStyle(Color.primary)
+            }
             if let d = r.discounts, !d.isEmpty { Text("With \(d.joined(separator: " + "))").font(.subheadline).foregroundStyle(Color.secondary) }
             Text(done ? "Checked today" : r.flagged == true ? "Price may have dropped" : r.captured.map { $0.isEmpty ? "Not checked yet" : "Last checked \(Day.long($0))" } ?? "Not checked yet")
                 .font(.subheadline.weight(.medium)).foregroundStyle(done ? Color.good : r.flagged == true ? Color.watch : Color.secondary)
