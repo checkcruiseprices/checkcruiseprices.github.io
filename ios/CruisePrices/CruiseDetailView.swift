@@ -5,6 +5,7 @@ import SafariServices
 struct CruiseDetailView: View {
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
     let row: Int
     @State private var sheet: Sheet?
     @State private var asking = false
@@ -31,6 +32,14 @@ struct CruiseDetailView: View {
             if !c.isWatching && !c.stopped && !c.past {
                 Section {
                     Button { sheet = .reprice } label: { Label("I repriced this", systemImage: "checkmark.circle") }
+                }
+            }
+            if ["Royal Caribbean", "Celebrity"].contains(c.line) && !c.isWatching && !c.past {
+                Section {
+                    Button { openCruisingPower(c) } label: { Label("Open CruisingPower", systemImage: "arrow.up.right.square") }
+                } footer: {
+                    Text(c.resnum.isEmpty ? "Opens in Safari, where your iPhone can fill in your sign-in."
+                         : "Copies reservation \(c.resnum) and opens Safari, where your iPhone can fill in your sign-in.")
                 }
             }
             if c.history.count > 1 { Section("Price history") { HistoryChart(cruise: c) } }
@@ -125,6 +134,12 @@ struct CruiseDetailView: View {
 
     @ViewBuilder private func fact(_ name: String, _ value: String) -> some View {
         if !value.isEmpty { LabeledContent(name, value: value) }
+    }
+
+    /// Only opens it. CruisingPower's terms rule out reading it automatically or keeping its sign-in here.
+    private func openCruisingPower(_ c: Cruise) {
+        if !c.resnum.isEmpty { UIPasteboard.general.string = c.resnum }
+        openURL(URL(string: "https://www.cruisingpower.com/")!)
     }
 
     private func act(_ c: Cruise, _ action: String, _ body: [String: Any], leave: Bool = false) {
