@@ -197,7 +197,7 @@ struct PricePageButton: View {
         .disabled(busy)
         .alert("The page didn't open", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) { Button("OK") {} } message: { Text(problem ?? "") }
         .sheet(item: $page) { SafariPage(url: $0.url).ignoresSafeArea() }
-        .fullScreenCover(isPresented: $reading, onDismiss: { browser.closeAll() }) {
+        .fullScreenCover(isPresented: $reading, onDismiss: { browser.closeAll(); Task { await store.refresh() } }) {
             NavigationStack {
                 BrowserView(browser: browser)
                     .ignoresSafeArea(.container, edges: .bottom)
