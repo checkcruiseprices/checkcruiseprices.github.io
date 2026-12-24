@@ -15,7 +15,11 @@ concurrency:
 
 jobs:
   build:
-    runs-on: macos-15-intel      # macos-15 is faster, but was queued too long
+    # Free Macs run short, and a job that waits 15 minutes is cancelled: ask for both kinds and use whichever finishes
+    strategy:
+      fail-fast: false
+      matrix: {os: [macos-15, macos-15-intel]}
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     defaults:
       run:
@@ -32,7 +36,7 @@ jobs:
           (cd build && zip -qry ../out/CruisePrices.ipa Payload)
           ls -la out
       - uses: actions/upload-artifact@v4
-        with: {name: CruisePrices-ipa, path: ios/out/CruisePrices.ipa, retention-days: 30}
+        with: {name: "CruisePrices-ipa-${{ matrix.os }}", path: ios/out/CruisePrices.ipa, retention-days: 30}
       - name: Put the install file on the iphone-app release
         if: ${{ github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository }}
         env: {GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}"}
@@ -43,7 +47,10 @@ jobs:
 
   screenshots:
     if: ${{ github.event_name == 'pull_request' }}
-    runs-on: macos-15-intel
+    strategy:
+      fail-fast: false
+      matrix: {os: [macos-15, macos-15-intel]}
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     defaults:
       run:
@@ -94,7 +101,7 @@ jobs:
           shot detail-dark "detail"
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() && github.event_name == 'pull_request' }}
-        with: {name: screenshots, path: ios/shots, retention-days: 7, if-no-files-found: ignore}
+        with: {name: "screenshots-${{ matrix.os }}", path: ios/shots, retention-days: 7, if-no-files-found: ignore}
       - name: Put the screenshots on the iphone-app release
         if: ${{ github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository }}
         env: {GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}"}
