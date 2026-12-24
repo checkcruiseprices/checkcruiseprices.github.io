@@ -1,0 +1,91 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Quote</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>
+:root{color-scheme:light dark;--bg:#f2f2f7;--card:#fff;--text:#000;--line:#c6c6c880;--muted:#6c6c70;--accent:#0b5c82;--on:#fff;--soft:#e4e4ea;--warn:#8a5000;--bad:#b00020}
+@media(prefers-color-scheme:dark){:root{--bg:#000;--card:#1c1c1e;--text:#fff;--line:#54545899;--muted:#a1a1a8;--accent:#64bce0;--on:#06222e;--soft:#2c2c2e;--warn:#f0b04a;--bad:#ff7b8a}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{font:17px/1.35 -apple-system,system-ui,sans-serif;margin:0;padding:8px 16px 32px;background:var(--bg);color:var(--text);overflow-wrap:anywhere}
+h2,summary{font-size:15px;font-weight:600;color:var(--muted);margin:24px 4px 8px}
+h2:first-child{margin-top:8px}
+.card{background:var(--card);border-radius:12px;overflow:hidden}
+.field,.check{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 16px;border-top:1px solid var(--line)}
+.card>:first-child{border-top:0}
+.field>span{flex:0 0 72px}
+input[type=text],input[type=date],textarea{font:inherit;color:inherit;background:transparent;border:0;outline:0;width:100%;min-width:0;padding:10px 0;border-radius:0}
+input[type=date]{-webkit-appearance:none;appearance:none;text-align:left;min-height:44px}
+input::-webkit-date-and-time-value{text-align:left}
+textarea{display:block;padding:12px 16px;resize:none}
+.field:focus-within,textarea:focus{background:color-mix(in srgb,var(--accent) 9%,transparent)}
+label.check,#rooms label{display:flex;justify-content:space-between;width:100%}
+#rooms label{align-items:center;min-height:44px;padding:0 16px;border-top:1px solid var(--line);flex-direction:row-reverse}
+#rooms label:first-child{border-top:0}
+input[type=checkbox]{width:22px;height:22px;margin:0;accent-color:var(--accent);flex:none}
+button{font:inherit;font-weight:600;min-height:48px;padding:8px 16px;border:0;border-radius:12px;background:var(--soft);color:var(--accent);flex:1}
+button:active{opacity:.6}button:disabled{opacity:.45}
+button.primary{background:var(--accent);color:var(--on)}
+.row{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}
+.muted{color:var(--muted)}.warn{color:var(--warn)}.bad{color:var(--bad)}
+.note{font-size:15px;margin:8px 4px 0}.note:empty{display:none}
+.item{border-top:1px solid var(--line);padding:10px 16px;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:15px}
+.item:first-child{border-top:0}
+.item button{min-height:44px;flex:none}
+.x{background:transparent;color:var(--muted);padding:0 8px;min-width:44px}
+a{color:var(--accent)}
+pre{white-space:pre-wrap;font:inherit;margin:0;padding:12px 16px}
+#details{color:var(--muted);font-size:15px}
+.others{width:100%;border-collapse:collapse;font-size:15px}
+.others th{text-align:left;font-weight:600}
+.others th,.others td{border-top:1px solid var(--line);padding:10px 8px;vertical-align:top}
+.others tr:first-child th{border-top:0}
+.others td:last-child,.others th:last-child{text-align:right;white-space:nowrap}
+.check>span{padding:9px 0}
+</style></head><body>
+<h2>Client message</h2>
+<div class="card"><textarea id="message" rows="4" placeholder="Paste it here to fill in the form" aria-label="Client message"></textarea></div>
+
+<h2>Trip</h2>
+<div class="card">
+  <label class="field"><span>Ships</span><input type="text" id="ships" placeholder="Utopia, Oasis" autocorrect="off"></label>
+  <label class="field"><span>From</span><input type="date" id="start"></label>
+  <label class="field"><span>To</span><input type="date" id="end"></label>
+  <label class="field"><span>Ports</span><input type="text" id="ports" placeholder="Any port" autocorrect="off"></label>
+  <label class="field"><span>Nights</span><input type="text" id="nights" placeholder="Any, or 2-4" inputmode="numbers-and-punctuation"></label>
+  <label class="field"><span>Cabins</span><input type="text" id="cabins" value="2" inputmode="numbers-and-punctuation"></label>
+  <label class="check">Military rate (Carnival)<input type="checkbox" id="military"></label>
+</div>
+<div id="readNote" class="note warn"></div>
+<div class="note muted">2 means 2 adults. 2+1 means 2 adults and 1 child, 12 or under. Count kids 13 and up as adults.</div>
+<div class="row"><button id="getQuotes" class="primary">Get quotes</button><button id="stop" hidden>Stop</button><button id="priceAll" hidden>Price all</button><button id="newQuote">New quote</button></div>
+<div id="err" class="note bad" role="alert"></div>
+<div id="progress" class="note muted" role="status"></div>
+<div id="jobNotes" class="note warn" style="white-space:pre-wrap"></div>
+
+<div id="sailingsBox" hidden><h2>Sailings found</h2><div id="sailings" class="card"></div></div>
+
+<h2>Rooms</h2>
+<div class="card">
+  <div id="rooms"></div>
+  <label class="check" style="border-top:1px solid var(--line)"><span>Add gratuities<br><span class="muted" style="font-size:15px">$18.50 per guest per day, suites $21</span></span><input type="checkbox" id="gratuities"></label>
+</div>
+
+<h2>Quote</h2>
+<div class="card"><pre id="quote" class="muted">Prices appear here.</pre></div>
+<div class="row"><button id="copy" class="primary">Copy</button><button id="shareText">Share text</button></div>
+<div class="card" style="margin-top:12px"><label class="field"><span>Title</span><input type="text" id="docTitle" value="Cruise Quote"></label></div>
+<div class="row"><button id="makeDoc">Make Word document</button></div>
+<div id="status" class="note muted" role="status"></div>
+<div class="note muted">Public website rates. Group rates, casino offers and promo codes aren't applied.</div>
+
+<details id="othersBox" hidden>
+  <summary>Other options nearby <span id="othersCount"></span></summary>
+  <div class="card"><table id="others" class="others"></table>
+  <label class="check" style="border-top:1px solid var(--line)">Include in document<input type="checkbox" id="includeOthers"></label></div>
+  <div id="othersNote" class="note muted"></div>
+</details>
+<details id="addedBox" hidden><summary>Sailings in this quote <span id="addedCount"></span></summary><div id="added" class="card"></div></details>
+<details id="detailsBox" hidden><summary>Room codes and exact prices (just for you)</summary><div class="card"><pre id="details"></pre></div></details>
+<!--SCRIPTS-->
+</body></html>

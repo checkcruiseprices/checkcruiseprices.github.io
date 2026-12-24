@@ -1,0 +1,101 @@
+name: iPhone app
+# Builds the SideStore install file (an unsigned .ipa: SideStore signs it on the phone) and screenshots with made-up data.
+# Runs in this public repository because standard runners are free here. It uses no secrets, and logs and files are public.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ["ios/**", ".github/workflows/ios-app.yml"]
+
+permissions:
+  contents: write      # keeps the newest build on the "iphone-app" release; pull requests from forks only get read access
+
+concurrency:
+  group: ios-app-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-15-intel      # macos-15 is faster, but was queued too long
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the install file
+        run: |
+          xcodebuild -version
+          xcodebuild -project CruisePrices.xcodeproj -scheme CruisePrices -configuration Release -sdk iphoneos \
+            -destination 'generic/platform=iOS' -derivedDataPath build/dd CODE_SIGNING_ALLOWED=NO -quiet build
+          mkdir -p build/Payload out
+          cp -R build/dd/Build/Products/Release-iphoneos/CruisePrices.app build/Payload/
+          (cd build && zip -qry ../out/CruisePrices.ipa Payload)
+          ls -la out
+      - uses: actions/upload-artifact@v4
+        with: {name: CruisePrices-ipa, path: ios/out/CruisePrices.ipa, retention-days: 30}
+      - name: Put the install file on the iphone-app release
+        if: ${{ github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository }}
+        env: {GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}"}
+        run: |
+          gh release view iphone-app >/dev/null 2>&1 || gh release create iphone-app --prerelease \
+            --title "Newest test build" --notes "Made by the iPhone app workflow. Install the app through SideStore instead." || true
+          gh release upload iphone-app out/CruisePrices.ipa --clobber
+
+  screenshots:
+    if: ${{ github.event_name == 'pull_request' }}
+    runs-on: macos-15-intel
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v4
+      - name: Screenshots (simulator, made-up data)
+        timeout-minutes: 34
+        run: |
+          DEV=$(xcrun simctl list devices available | grep -E '^ +iPhone [0-9]+ Pro \(' | tail -1 | grep -oE '[0-9A-F-]{36}')
+          xcrun simctl boot "$DEV" &
+          xcodebuild -project CruisePrices.xcodeproj -scheme CruisePrices -configuration Debug -sdk iphonesimulator ONLY_ACTIVE_ARCH=YES \
+            -destination "id=$DEV" -derivedDataPath build/sim CODE_SIGNING_ALLOWED=NO -quiet build
+          wait
+          xcrun simctl bootstatus "$DEV"
+          xcrun simctl install "$DEV" build/sim/Build/Products/Debug-iphonesimulator/CruisePrices.app
+          mkdir -p shots
+          # a blank screen makes a tiny file: wait until the app has drawn, then let it settle
+          shot() {
+            xcrun simctl launch --terminate-running-process "$DEV" com.justinevans.cruiseprices -demo $2
+            for _ in $(seq 1 25); do
+              sleep 2; xcrun simctl io "$DEV" screenshot --type=jpeg "shots/$1.jpg" 2>/dev/null
+              [ "$(stat -f%z "shots/$1.jpg")" -gt 95000 ] && break
+            done
+            sleep 5; xcrun simctl io "$DEV" screenshot --type=jpeg "shots/$1.jpg"
+          }
+          shot list ""
+          shot detail "detail"
+          shot signal "signal"
+          shot dates "dates"
+          shot rooms "rooms"
+          shot quote "quote"
+          shot quote-read "quote read"
+          shot edit "detail edit"
+          shot reprice "detail reprice"
+          shot add "add"
+          shot questions "questions"
+          shot settings "settings"
+          shot phone "settings phone"
+          shot updates "updates"
+          shot update "updates update"
+          shot pair "pair"
+          xcrun simctl ui "$DEV" appearance dark
+          shot list-dark ""
+          shot detail-dark "detail"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        with: {name: screenshots, path: ios/shots, retention-days: 7, if-no-files-found: ignore}
+      - name: Put the screenshots on the iphone-app release
+        if: ${{ github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository }}
+        env: {GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}"}
+        run: |
+          gh release view iphone-app >/dev/null 2>&1 || gh release create iphone-app --prerelease \
+            --title "Newest test build" --notes "Made by the iPhone app workflow. Install the app through SideStore instead." || true
+          zip -qr shots.zip shots && gh release upload iphone-app shots.zip --clobber

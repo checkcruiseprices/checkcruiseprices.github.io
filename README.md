@@ -9,3 +9,5 @@ For a new version, add its `.ipa` and put a new entry first in `versions` (versi
 
 `app/alerts/` is a page for the iPhone Home Screen that receives the owner's own tracker alerts (web push). It holds nothing private: a
 one-time code from the app connects it. Its address and `id` must stay the same, or connected phones stop getting alerts.
+
+`ios/` is that app's source, built by the *iPhone app* workflow. Everything in this repository is public: see `ios/README.md`.

@@ -1,0 +1,201 @@
+import Foundation
+import SwiftUI
+import UIKit
+
+@MainActor
+final class Store: ObservableObject {
+    @Published var signedIn = Keychain.token != nil
+    @Published var cruises: [Cruise] = []
+    @Published var questions: QuestionList?
+    @Published var updated: Date?
+    @Published var loading = false
+    @Published var error: String?
+    @Published var questionsError: String?
+    @Published var updates: UpdateList?
+    @Published var updatesError: String?
+    @Published var rooms: [RoomCheck] = []
+    @Published private var readUpTo = UserDefaults.standard.string(forKey: "updatesRead") ?? ""      // the newest one seen
+    private(set) var demo = false
+
+    var openQuestions: Int { questions?.questions.filter { $0.answered.isEmpty }.count ?? 0 }
+
+    var unread: Int { updates?.updates.filter { $0.at > readUpTo }.count ?? 0 }
+
+    func markUpdatesRead() {
+        guard let newest = updates?.updates.map(\.at).max(), newest > readUpTo else { return }
+        readUpTo = newest
+        if !demo { UserDefaults.standard.set(newest, forKey: "updatesRead") }
+    }
+
+    init() {
+        #if DEBUG
+        if CommandLine.arguments.contains("-demo") {
+            demo = true
+            signedIn = !CommandLine.arguments.contains("pair")
+            cruises = Demo.cruises
+            questions = Demo.questions
+            updates = Demo.updates
+            rooms = Demo.rooms
+            updated = Date()
+            return
+        }
+        #endif
+        if signedIn { loadSaved() }
+    }
+
+    // MARK: the last answer, kept on the phone so the app opens instantly and works offline
+
+    private static var file: URL {
+        let dir = URL.applicationSupportDirectory
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir.appending(path: "cruises.json")
+    }
+
+    private func loadSaved() {
+        guard let data = try? Data(contentsOf: Self.file), let list = try? API.decode(API.CruiseList.self, data) else { return }
+        cruises = list.cruises
+        updated = (try? FileManager.default.attributesOfItem(atPath: Self.file.path))?[.modificationDate] as? Date
+    }
+
+    // MARK: reading
+
+    func refresh() async {
+        guard signedIn, !demo, !loading else { return }
+        loading = true
+        defer { loading = false }
+        do {
+            let data = try await API.call("cruises")
+            cruises = try API.decode(API.CruiseList.self, data).cruises
+            try? data.write(to: Self.file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+            updated = Date()
+            error = nil
+            await Reminders.update(cruises)
+            _ = try? await roomChecks()
+        } catch is CancellationError {
+        } catch { fail(error) }
+    }
+
+    func refreshQuestions() async {
+        guard signedIn, !demo else { return }
+        do {
+            questions = try API.decode(QuestionList.self, try await API.call("questions"))
+            questionsError = nil
+        } catch is CancellationError {
+        } catch {
+            if (error as? APIError)?.signedOut == true { fail(error) }
+            questionsError = error.localizedDescription
+        }
+    }
+
+    func refreshUpdates() async {
+        guard signedIn, !demo else { return }
+        do {
+            let list = try API.decode(UpdateList.self, try await API.call("updates"))
+            updates = list
+            updatesError = nil
+            UserDefaults.standard.set(list.phone, forKey: Reminders.pushedKey)
+        } catch is CancellationError {
+        } catch {
+            if (error as? APIError)?.signedOut == true { fail(error) }
+            updatesError = error.localizedDescription
+        }
+    }
+
+    /// Picked rooms whose exact price only shows on the cruise line's page: the ones on cruises shown here
+    @discardableResult
+    func roomChecks() async throws -> [RoomCheck] {
+        if demo { return rooms }
+        let all = try await guarded { try API.decode(API.RoomList.self, try await API.call("rooms")).queue }
+        rooms = all.filter { r in cruises.contains(where: r.matches) }
+        return rooms
+    }
+
+    // MARK: phone alerts
+
+    func phoneAlerts() async throws -> API.Phone {
+        if demo { return API.Phone(on: false, topic: "cruise-demo", addresses: ["me@example.com"]) }
+        return try await guarded { try API.decode(API.Phone.self, try await API.call("phone")) }
+    }
+
+    func setPhone(on: Bool) async throws -> API.Phone {
+        if demo { return API.Phone(on: on, topic: "cruise-demo", addresses: ["me@example.com"]) }
+        let p = try await guarded { try API.decode(API.Phone.self, try await API.call("phone", ["on": on])) }
+        await refreshUpdates()
+        return p
+    }
+
+    func testPhone() async throws {
+        if demo { return }
+        _ = try await guarded { try await API.call("phone_test") }
+    }
+
+    func others() async throws -> [OtherSignup] {
+        #if DEBUG
+        if demo { return Demo.others }
+        #endif
+        return try await guarded { try API.decode(API.OtherList.self, try await API.call("others")).others }
+    }
+
+    // MARK: changing things. Each answer carries the cruise as the Sheet now has it.
+
+    @discardableResult
+    func change(_ action: String, row: Int? = nil, _ body: [String: Any]) async throws -> String? {
+        if demo { return nil }
+        var b = body
+        if let row { b["row"] = row }
+        let out = try await guarded { try API.decode(API.Changed.self, try await API.call(action, b)) }
+        if let c = out.cruise {
+            if let i = cruises.firstIndex(where: { $0.row == c.row }) { cruises[i] = c } else { cruises.append(c) }
+        } else if let row {
+            cruises.removeAll { $0.row == row }
+        }
+        return out.msg
+    }
+
+    private func guarded<T>(_ work: () async throws -> T) async throws -> T {
+        do { return try await work() }
+        catch { if (error as? APIError)?.signedOut == true { fail(error) }; throw error }
+    }
+
+    private func fail(_ e: Error) {
+        error = e.localizedDescription
+        if (e as? APIError)?.signedOut == true { forget() }
+    }
+
+    // MARK: signing in and out
+
+    func requestCode() async throws -> API.Pairing {
+        try API.decode(API.Pairing.self, try await API.call("pair", ["device": UIDevice.current.name]))
+    }
+
+    func finish(_ p: API.Pairing, code: String) async throws {
+        let data = try await API.call("pair_finish", ["request": p.request, "code": code, "device": UIDevice.current.name])
+        Keychain.token = try API.decode(API.Paired.self, data).token
+        error = nil
+        signedIn = true
+        await refresh()
+        await refreshUpdates()
+        await refreshQuestions()
+    }
+
+    func signOut() async {
+        if !demo { _ = try? await API.call("sign_out") }
+        forget()
+    }
+
+    private func forget() {
+        Keychain.token = nil
+        try? FileManager.default.removeItem(at: Self.file)
+        Reminders.clear()
+        cruises = []
+        questions = nil
+        updates = nil
+        rooms = []
+        QuoteBrowser.forget()
+        readUpTo = ""
+        UserDefaults.standard.removeObject(forKey: "updatesRead")
+        UserDefaults.standard.removeObject(forKey: Reminders.pushedKey)
+        updated = nil
+        signedIn = false
+    }
+}

@@ -1,0 +1,5 @@
+ios/build/
+ios/out/
+ios/shots/
+__pycache__/
+.DS_Store
