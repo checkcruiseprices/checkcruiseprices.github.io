@@ -17,6 +17,15 @@
       "category": "travel",
       "versions": [
         {
+          "version": "1.5",
+          "buildVersion": "6",
+          "date": "2026-12-23",
+          "localizedDescription": "The quote no longer shows through the tab bar when you scroll.",
+          "downloadURL": "https://checkcruiseprices.github.io/app/CruisePrices-1.5.ipa",
+          "size": 732133,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "1.4",
           "buildVersion": "5",
           "date": "2026-12-23",
