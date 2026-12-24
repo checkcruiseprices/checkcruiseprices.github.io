@@ -1,0 +1,18 @@
+# Cruise Prices, the iPhone app
+
+A personal app for the owner's cruise price tracker. SwiftUI, iOS 17+, no third-party code.
+
+**This repository is public. Never put client details, real bookings, keys, tokens or contact details here**, also not in demo data,
+test files, screenshots or pull request text. The tracker, its data and its emails are in a private repository.
+
+- **Data** comes from the tracker's bridge. The app holds no key: it signs in with an emailed code, and the token stays in the phone's Keychain.
+- **Key dates** (`KeyDates.swift`): worked out on the phone from each line's usual rules (looked up Dec 23, 2026). Lines change these,
+  so recheck the table now and then.
+- **Quote tab and Rooms to check** (`QuoteBrowser.swift`): the owner's two Chrome extensions, running their own code in the app's web
+  views. Copies live in `quote/`; after changing an extension, copy its files there and run `python3 ios/make_quote.py`. The Word
+  letterhead (`letterhead.enc`) is encrypted; the bridge gives a signed-in phone the key.
+- **Ship lists**: `python3 ios/make_catalog.py <tracker folder>` after a fleet refresh.
+- **Builds**: the *iPhone app* workflow makes the install file (unsigned, SideStore signs it) and screenshots with made-up data.
+  It runs here because builds are free in a public repository; in the private one they use up the tracker's monthly allowance.
+- **New version**: raise the version and build in the project, then put the install file in `app/` and a new entry first in `app/source.json`.
+- **Try it without the tracker**: run a Debug build with the launch argument `-demo`.

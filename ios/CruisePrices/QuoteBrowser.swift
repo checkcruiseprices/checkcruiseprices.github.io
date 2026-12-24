@@ -1,0 +1,338 @@
+import CryptoKit
+import SwiftUI
+import WebKit
+
+/// Runs the Cruise Quote and Category Capture Chrome extensions inside the app (QuoteWeb.json, built by make_quote.py).
+/// Cruise-line pages open in ordinary web views, one at a time, and the extensions' own code reads what's on them.
+/// Nothing is clicked, nothing is retried, and a page the site refuses ends the run.
+@MainActor
+final class QuoteBrowser: NSObject, ObservableObject {
+    enum Mode { case quote, capture }
+
+    /// A page you can see: opened by you, or brought forward because it wouldn't finish in the background
+    @Published private(set) var front: Int?
+    @Published private(set) var open: [Int] = []
+    @Published private(set) var title = ""
+    @Published private(set) var loading = false
+    @Published var problem: String?
+    let mode: Mode
+    let host = UIView()
+    private var pages: [Int: WKWebView] = [:]
+    private var panel: WKWebView?
+    private var nextID = 1
+    private var saved: [String: Any] = [:]
+    private var watching: [NSKeyValueObservation] = []
+
+    private static let web: [String: String] = {
+        guard let url = Bundle.main.url(forResource: "QuoteWeb", withExtension: "json"), let data = try? Data(contentsOf: url) else { return [:] }
+        return (try? JSONDecoder().decode([String: String].self, from: data)) ?? [:]
+    }()
+    private static let world = WKContentWorld.world(name: "cruise-prices")
+    static let sites = ["www.royalcaribbean.com", "www.celebritycruises.com", "www.carnival.com"]
+    private var file: URL { URL.applicationSupportDirectory.appending(path: mode == .quote ? "quote.json" : "capture.json") }
+
+    init(_ mode: Mode) {
+        self.mode = mode
+        super.init()
+        host.backgroundColor = .systemGroupedBackground
+        if let d = try? Data(contentsOf: file), let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] { saved = o }
+        #if DEBUG
+        if CommandLine.arguments.contains("-demo") { saved = mode == .quote ? Demo.quote : [:] }
+        #endif
+        if mode == .quote { makePanel() }
+        #if DEBUG
+        if mode == .quote && CommandLine.arguments.contains("read") { readDemoPage() }
+        #endif
+    }
+
+    #if DEBUG
+    /// A made-up room page at Royal Caribbean's address, loaded without the network: checks that the page's scripts, the app and the
+    /// quote really talk to each other on iOS.
+    private func readDemoPage() {
+        saved["readings"] = nil
+        let day = Demo.day(200), q = "?sailDate=\(day)&shipCode=OA&packageCode=OA3&r0a=2&r0c=0"
+        guard let id = openPage(URL(string: "https://www.royalcaribbean.com/room-selection/type-and-subtype" + q)!, front: false, html: Demo.roomPage(day)) else { return }
+        Task {
+            try? await Task.sleep(for: .seconds(6))
+            close(id)
+            _ = try? await panel?.evaluateJavaScript("document.getElementById('rooms').scrollIntoView(); 0")
+        }
+    }
+    #endif
+
+    /// Signing out forgets the quote and everything else kept here.
+    static func forget() {
+        for name in ["quote.json", "capture.json", "letterhead.json"] {
+            try? FileManager.default.removeItem(at: URL.applicationSupportDirectory.appending(path: name))
+        }
+    }
+
+    /// Room codes checked today, "RCCL|OA|2027-01-08|2|0" → "2026-12-23"
+    var checked: [String: String] { saved["done"] as? [String: String] ?? [:] }
+
+    // MARK: web views
+
+    private func makePanel() {
+        let c = WKWebViewConfiguration()
+        c.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "cq")
+        let v = WKWebView(frame: .zero, configuration: c)
+        v.navigationDelegate = self
+        v.scrollView.keyboardDismissMode = .interactive
+        v.isOpaque = false
+        v.backgroundColor = .systemGroupedBackground
+        panel = v
+        add(v)
+        v.loadHTMLString(Self.web["panel"] ?? "", baseURL: nil)
+    }
+
+    private func add(_ v: UIView) {
+        v.frame = host.bounds
+        v.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        host.addSubview(v)
+        arrange()
+    }
+
+    /// The page in front, or the quote on top of whatever is loading behind it
+    private func arrange() {
+        if let front, let v = pages[front] { host.bringSubviewToFront(v) } else if let panel { host.bringSubviewToFront(panel) }
+        for (id, v) in pages { v.accessibilityElementsHidden = id != front }
+        panel?.accessibilityElementsHidden = front != nil
+        open = pages.keys.sorted()
+        watching = []
+        title = ""
+        loading = false
+        if let front, let v = pages[front] {
+            watching = [v.observe(\.url, options: [.initial, .new]) { [weak self] v, _ in MainActor.assumeIsolated { self?.title = v.url?.host() ?? "" } },
+                        v.observe(\.isLoading, options: [.initial, .new]) { [weak self] v, _ in MainActor.assumeIsolated { self?.loading = v.isLoading } }]
+        }
+        // A run takes minutes: don't let the screen lock end it
+        UIApplication.shared.isIdleTimerDisabled = !pages.isEmpty
+    }
+
+    @discardableResult
+    func openPage(_ url: URL, front show: Bool, html: String? = nil) -> Int? {
+        guard url.scheme == "https", Self.sites.contains(url.host() ?? "") else { return nil }
+        let c = WKWebViewConfiguration()
+        // Pages read in the background use the desktop layout the extension was made for; one you browse yourself fits the phone
+        c.defaultWebpagePreferences.preferredContentMode = show ? .mobile : .desktop
+        let u = c.userContentController
+        u.addScriptMessageHandler(self, contentWorld: Self.world, name: "cq")
+        let own = mode == .quote ? "quote" : "capture"
+        u.addUserScript(WKUserScript(source: (Self.web["shim"] ?? "") + "\n" + (Self.web[own] ?? ""), injectionTime: .atDocumentEnd, forMainFrameOnly: true, in: Self.world))
+        u.addUserScript(WKUserScript(source: Self.web[own + "Page"] ?? "", injectionTime: .atDocumentEnd, forMainFrameOnly: true, in: .page))
+        let v = WKWebView(frame: host.bounds, configuration: c)
+        v.uiDelegate = self
+        v.navigationDelegate = self
+        v.allowsBackForwardNavigationGestures = true
+        let id = nextID
+        nextID += 1
+        pages[id] = v
+        if show { front = id }
+        add(v)
+        if let html { v.loadHTMLString(html, baseURL: url) } else { v.load(URLRequest(url: url)) }
+        return id
+    }
+
+    func close(_ id: Int) {
+        guard let v = pages.removeValue(forKey: id) else { return }
+        v.stopLoading()
+        v.configuration.userContentController.removeAllScriptMessageHandlers()
+        v.removeFromSuperview()
+        if front == id { front = nil }
+        arrange()
+    }
+
+    func closeAll() { pages.keys.forEach(close) }
+    func show(_ id: Int?) { front = id.flatMap { pages[$0] == nil ? nil : $0 }; arrange() }
+    func reload() { if let front { pages[front]?.reload() } }
+    func back() { if let front { pages[front]?.goBack() } }
+
+    // MARK: what the extensions ask for (shim.js)
+
+    private func answer(_ m: [String: Any]) async throws -> [String: Any] {
+        switch m["op"] as? String {
+        case "get":
+            guard let keys = m["keys"] as? [String] else { return ["values": saved] }
+            return ["values": saved.filter { keys.contains($0.key) }]
+        case "set":
+            let new = m["values"] as? [String: Any] ?? [:]
+            saved.merge(new) { $1 }
+            changed(new.mapValues { ["newValue": $0] })
+        case "remove":
+            let keys = (m["keys"] as? [String] ?? []).filter { saved[$0] != nil }
+            keys.forEach { saved[$0] = nil }
+            changed(Dictionary(uniqueKeysWithValues: keys.map { ($0, [String: Any]()) }))
+        case "open":
+            guard let url = URL(string: m["url"] as? String ?? ""), let id = openPage(url, front: m["active"] as? Bool ?? false) else {
+                throw APIError(message: "That page isn't on a cruise line's site.")
+            }
+            return ["id": id]
+        case "close": close(m["id"] as? Int ?? 0)
+        case "front": show(m["id"] as? Int)
+        case "which": return ["id": front ?? 0]
+        case "search": return try await carnivalSearch(m["id"] as? Int ?? 0, m["url"] as? String ?? "")
+        case "template": return try await template()
+        case "copy": UIPasteboard.general.string = m["text"] as? String
+        case "shareText": share(m["text"] as? String ?? "")
+        case "shareFile":
+            guard let data = Data(base64Encoded: m["data"] as? String ?? "") else { throw APIError(message: "The document didn't come out right.") }
+            let name = (m["name"] as? String ?? "").replacingOccurrences(of: "/", with: "-")
+            let url = URL.temporaryDirectory.appending(path: name.isEmpty ? "Cruise Quote.docx" : name)
+            try data.write(to: url, options: .atomic)
+            share(url)
+        case "capture":
+            let data = try await API.call("capture", ["capture": m["capture"] ?? [:]])
+            return ["added": (try JSONSerialization.jsonObject(with: data) as? [String: Any])?["added"] ?? 0]
+        default: throw APIError(message: "Not something the app can do.")
+        }
+        return [:]
+    }
+
+    private func changed(_ changes: [String: Any]) {
+        if let d = try? JSONSerialization.data(withJSONObject: saved) {
+            try? FileManager.default.createDirectory(at: URL.applicationSupportDirectory, withIntermediateDirectories: true)
+            try? d.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        }
+        objectWillChange.send()
+        panel?.callAsyncJavaScript("window.__cqChanged(changes)", arguments: ["changes": changes], in: nil, in: .page)
+    }
+
+    /// Carnival's public cruise search, asked from inside a carnival.com page like the site does. Booking pages are never called.
+    private func carnivalSearch(_ id: Int, _ url: String) async throws -> [String: Any] {
+        guard url.hasPrefix("https://www.carnival.com/cruisesearch/api/search?"), let v = pages[id] else { throw APIError(message: "not a search address") }
+        guard !v.isLoading, v.url?.host() == "www.carnival.com" else { throw APIError(message: "the carnival.com page is still loading") }
+        let out = try await v.callAsyncJavaScript("""
+            const r = await fetch(url, {credentials: "include", headers: {accept: "application/json"}});
+            return r.ok ? await r.text() : "answered " + r.status;
+            """, arguments: ["url": url], in: nil, contentWorld: Self.world) as? String ?? ""
+        guard let json = try? JSONSerialization.jsonObject(with: Data(out.utf8)) else {
+            return ["problem": out.hasPrefix("answered") ? "Carnival's search \(out)" : "Carnival's search answered with something else"]
+        }
+        return ["json": json]
+    }
+
+    /// The Word template. Its letterhead (contact details) is encrypted, because the app file is public: the tracker gives the key once.
+    private func template() async throws -> [String: Any] {
+        guard var t = try JSONSerialization.jsonObject(with: Data((Self.web["template"] ?? "{}").utf8)) as? [String: Any],
+              var files = t["files"] as? [String: String] else { throw APIError(message: "The document template is missing.") }
+        let kept = URL.applicationSupportDirectory.appending(path: "letterhead.json")
+        let data: Data
+        if let d = try? Data(contentsOf: kept) { data = d } else { data = try await API.call("letterhead") }
+        guard let text = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["key"] as? String, let key = Data(base64Encoded: text),
+              let locked = Data(base64Encoded: Self.web["letterhead"] ?? ""), let box = try? AES.GCM.SealedBox(combined: locked),
+              let plain = try? AES.GCM.open(box, using: SymmetricKey(data: key)),
+              let head = try? JSONDecoder().decode([String: String].self, from: plain) else {
+            try? FileManager.default.removeItem(at: kept)
+            throw APIError(message: "Couldn't get your letterhead from the tracker. Try again.")
+        }
+        try? data.write(to: kept, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        files.merge(head) { $1 }
+        t["files"] = files
+        return t
+    }
+
+    private func share(_ item: Any) {
+        guard var top = host.window?.rootViewController else { return }
+        while let next = top.presentedViewController { top = next }
+        let sheet = UIActivityViewController(activityItems: [item], applicationActivities: nil)
+        sheet.popoverPresentationController?.sourceView = host
+        top.present(sheet, animated: true)
+    }
+}
+
+extension QuoteBrowser: WKScriptMessageHandlerWithReply {
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) async -> (Any?, String?) {
+        var out: [String: Any]
+        do {
+            guard let m = try JSONSerialization.jsonObject(with: Data((message.body as? String ?? "").utf8)) as? [String: Any] else {
+                throw APIError(message: "unreadable")
+            }
+            // Cruise-line pages only ever store what they read, or hand a capture to the tracker
+            if message.webView !== panel, !["get", "set", "remove", "capture"].contains(m["op"] as? String ?? "") { throw APIError(message: "not allowed") }
+            out = try await answer(m)
+        } catch { out = ["error": error.localizedDescription] }
+        let text = (try? JSONSerialization.data(withJSONObject: out)).flatMap { String(data: $0, encoding: .utf8) }
+        return (text ?? "{\"error\":\"The answer couldn't be read.\"}", nil)
+    }
+}
+
+extension QuoteBrowser: WKNavigationDelegate, WKUIDelegate {
+    /// Links that ask for a new window open in the same page
+    func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for action: WKNavigationAction,
+                 windowFeatures: WKWindowFeatures) -> WKWebView? {
+        if action.targetFrame == nil { webView.load(action.request) }
+        return nil
+    }
+
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        guard (error as NSError).code != NSURLErrorCancelled, let front, pages[front] === webView else { return }
+        problem = error.localizedDescription
+    }
+
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        if webView === panel { webView.loadHTMLString(Self.web["panel"] ?? "", baseURL: nil) } else { webView.reload() }
+    }
+}
+
+struct BrowserView: UIViewRepresentable {
+    let browser: QuoteBrowser
+    func makeUIView(context: Context) -> UIView {
+        let v = UIView()
+        browser.host.frame = v.bounds
+        browser.host.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        v.addSubview(browser.host)
+        return v
+    }
+    func updateUIView(_ v: UIView, context: Context) {}
+}
+
+struct QuoteView: View {
+    @StateObject private var browser = QuoteBrowser(.quote)
+
+    var body: some View {
+        NavigationStack {
+            BrowserView(browser: browser)
+                .toolbarBackground(.visible, for: .tabBar)      // the quote scrolls in a web view, so the bar can't tell what's under it
+                .navigationTitle(browser.front == nil ? "Quote" : browser.title)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    if let front = browser.front {
+                        PageButtons(browser: browser) { browser.close(front) }
+                    } else {
+                        ToolbarItem(placement: .primaryAction) {
+                            Menu {
+                                Section("Browse, and rooms you open are added") {
+                                    Button("Royal Caribbean") { browse("https://www.royalcaribbean.com/cruises") }
+                                    Button("Carnival") { browse("https://www.carnival.com/cruise-search") }
+                                }
+                                if !browser.open.isEmpty {
+                                    Section("Open pages") {
+                                        Button("Show the newest page") { browser.show(browser.open.last) }
+                                        Button("Close all pages") { browser.closeAll() }
+                                    }
+                                }
+                            } label: { Label("Browse", systemImage: "safari") }
+                        }
+                    }
+                }
+        }
+        .alert("That page didn't open", isPresented: Binding(get: { browser.problem != nil }, set: { if !$0 { browser.problem = nil } })) {
+            Button("OK") {}
+        } message: { Text(browser.problem ?? "") }
+    }
+
+    private func browse(_ s: String) { if let u = URL(string: s) { browser.openPage(u, front: true) } }
+}
+
+struct PageButtons: ToolbarContent {
+    @ObservedObject var browser: QuoteBrowser
+    let done: () -> Void
+    var body: some ToolbarContent {
+        ToolbarItem(placement: .cancellationAction) { Button("Done", action: done) }
+        ToolbarItemGroup(placement: .primaryAction) {
+            if browser.loading { ProgressView() }
+            Button { browser.back() } label: { Label("Back", systemImage: "chevron.left") }
+            Button { browser.reload() } label: { Label("Reload", systemImage: "arrow.clockwise") }
+        }
+    }
+}

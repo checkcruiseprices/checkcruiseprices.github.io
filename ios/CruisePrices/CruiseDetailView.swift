@@ -1,0 +1,294 @@
+import SwiftUI
+import Charts
+
+struct CruiseDetailView: View {
+    @EnvironmentObject var store: Store
+    @Environment(\.dismiss) private var dismiss
+    let row: Int
+    @State private var sheet: Sheet?
+    @State private var asking = false
+    @State private var busy = false
+    @State private var message: String?
+
+    enum Sheet: String, Identifiable { case edit, reprice, watch; var id: String { rawValue } }
+
+    var body: some View {
+        if let c = store.cruises.first(where: { $0.row == row }) {
+            content(c)
+        } else {
+            ContentUnavailableView("Not in the app", systemImage: "eye.slash", description: Text("You can bring it back in Settings."))
+        }
+    }
+
+    private func content(_ c: Cruise) -> some View {
+        List {
+            Section { PriceHeader(cruise: c) }
+            if let n = c.notice { Section { Label(n, systemImage: "info.circle").font(.subheadline) } }
+            if !c.isWatching && !c.stopped && !c.past {
+                Section {
+                    Button { sheet = .reprice } label: { Label("I repriced this", systemImage: "checkmark.circle") }
+                }
+            }
+            if c.history.count > 1 { Section("Price history") { HistoryChart(cruise: c) } }
+            if !c.others.isEmpty {
+                Section("Cabin types today") {
+                    ForEach(c.others.sorted { $0.value < $1.value }, id: \.key) { name, price in
+                        LabeledContent {
+                            Text(Money.text(price, c.currency)).monospacedDigit()
+                                .foregroundStyle(name == c.priceType ? Color.primary : Color.secondary)
+                        } label: { Text(name).fontWeight(name == c.priceType ? .semibold : .regular) }
+                    }
+                }
+            }
+            if c.hasKeyDates {
+                Section {
+                    ForEach(c.keyDates) { KeyDateRow(date: $0) }
+                } header: { Text("Key dates") } footer: {
+                    Text("From \(c.line)'s usual rules, so check with them before counting on a day.")
+                }
+            }
+            Section("Booking") {
+                fact("Guest", c.guest)
+                fact("Status", Catalog.shared.booked[c.booked] ?? "")
+                fact("Cruise line", c.line)
+                fact("Ship", c.ship)
+                fact("Sails", "\(Day.long(c.sail)), \(Day.away(c.sail))")
+                fact("Nights", c.nights)
+                fact("Room", c.roomText)
+                fact("Party", c.party)
+                if !c.isWatching && (!c.hasKeyDates || c.booked == "full") {      // otherwise it's in Key dates
+                    fact(c.finalPaymentEstimated ? "Final payment (estimate)" : "Final payment", Day.long(c.finalPayment))
+                }
+                if !c.resnum.isEmpty {
+                    Button { UIPasteboard.general.string = c.resnum; message = "Reservation number copied." } label: {
+                        LabeledContent("Reservation") { HStack(spacing: 6) { Text(c.resnum); Image(systemName: "doc.on.doc") } }
+                    }
+                    .foregroundStyle(.primary)
+                }
+            }
+            Section("Alerts") {
+                fact("Go to", c.email)
+                fact("Copy to", c.also)
+                fact("Alert on a drop of", c.drop)
+                if let t = c.target { fact("Target price", Money.text(t, c.currency)) }
+                if c.daily { fact("Every morning", "Yes") }
+                fact("Last alert", c.lastAlert.isEmpty ? "" : Day.long(c.lastAlert))
+                fact("Last checked", c.checked.isEmpty ? "Not yet" : Day.long(c.checked))
+            }
+            Section {
+                Button { sheet = .watch } label: { Label("Watch another cabin on this sailing", systemImage: "plus.square.on.square") }
+                    .disabled(Catalog.line(c.line) == nil || c.past)
+                if c.stopped {
+                    Button { act(c, "stop", ["stopped": false]) } label: { Label("Turn alerts back on", systemImage: "bell") }
+                } else if !c.past {
+                    Button { asking = true } label: { Label("Stop alerts for this cruise", systemImage: "bell.slash") }
+                }
+                Button { act(c, "tag", ["shown": false], leave: true) } label: {
+                    Label(c.mine ? "Hide from this app" : "Remove tag", systemImage: c.mine ? "eye.slash" : "tag.slash")
+                }
+            } footer: {
+                Text(c.mine ? "Hiding changes only this app. Alerts keep going." : "You tagged this reservation. Removing the tag changes only this app.")
+            }
+        }
+        .navigationTitle(c.title)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar { Button("Edit") { sheet = .edit } }
+        .refreshable { await store.refresh() }
+        .disabled(busy)
+        .overlay { if busy { ProgressView() } }
+        .confirmationDialog("Stop alerts for this cruise?", isPresented: $asking, titleVisibility: .visible) {
+            Button("Stop alerts", role: .destructive) { act(c, "stop", ["stopped": true]) }
+        } message: {
+            Text(c.mine ? "The tracker stops checking its price. You can turn it back on here."
+                        : "\(c.email) stops getting emails about this cruise.")
+        }
+        .alert(message ?? "", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) { Button("OK") {} }
+        .sheet(item: $sheet) { s in
+            switch s {
+            case .edit: EditView(cruise: c)
+            case .reprice: RepriceView(cruise: c) { message = $0 }
+            case .watch: AddWatchView(from: c)
+            }
+        }
+        #if DEBUG
+        .onAppear {
+            if CommandLine.arguments.contains("edit") { sheet = .edit }
+            if CommandLine.arguments.contains("reprice") { sheet = .reprice }
+        }
+        #endif
+    }
+
+    @ViewBuilder private func fact(_ name: String, _ value: String) -> some View {
+        if !value.isEmpty { LabeledContent(name, value: value) }
+    }
+
+    private func act(_ c: Cruise, _ action: String, _ body: [String: Any], leave: Bool = false) {
+        busy = true
+        Task {
+            do {
+                try await store.change(action, row: c.row, body)
+                if leave { dismiss() }
+            } catch { message = error.localizedDescription }
+            busy = false
+        }
+    }
+}
+
+struct KeyDateRow: View {
+    let date: KeyDate
+    var cruise: String?
+
+    var body: some View {
+        let urgent = date.status == "Check now" || date.kind == .due && (Day.until(date.date).map { (0...14).contains($0) } ?? false)
+        let over = date.status == "Passed"
+        HStack(alignment: .firstTextBaseline) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(date.name)
+                if let cruise { Text(cruise).font(.subheadline).foregroundStyle(.secondary) }
+                if !date.note.isEmpty && !over { Text(date.note).font(.footnote).foregroundStyle(.secondary) }
+            }
+            Spacer(minLength: 12)
+            VStack(alignment: .trailing, spacing: 2) {
+                Text((date.about ? "About " : "") + Day.long(date.date))
+                Text(date.status).font(.subheadline)
+                    .foregroundStyle(urgent ? Color.watch : date.status == "Open now" ? Color.good : .secondary)
+            }
+            .multilineTextAlignment(.trailing)
+        }
+        .foregroundStyle(over ? .secondary : .primary)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Every cruise's key dates in one list, soonest first.
+struct KeyDatesView: View {
+    @EnvironmentObject var store: Store
+
+    var body: some View {
+        let coming = KeyDate.coming(store.cruises)
+        let months = Dictionary(grouping: coming) { String($0.date.prefix(7)) }.sorted { $0.key < $1.key }
+        List(months, id: \.key) { month, dates in
+            Section(Day.month(month + "-01")) {
+                ForEach(dates) { d in
+                    NavigationLink(value: d.row) {
+                        KeyDateRow(date: d, cruise: store.cruises.first { $0.row == d.row }.map { [$0.title, $0.who].filter { !$0.isEmpty }.joined(separator: " · ") })
+                    }
+                }
+            }
+        }
+        .overlay { if coming.isEmpty { ContentUnavailableView("Nothing coming up", systemImage: "calendar", description: Text("Key dates for booked cruises show up here.")) } }
+        .navigationTitle("Key dates")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// Today's price, and how it compares: the one thing the screen is for.
+struct PriceHeader: View {
+    let cruise: Cruise
+
+    var body: some View {
+        let c = cruise
+        VStack(alignment: .leading, spacing: 10) {
+            if let p = c.roomPrice ?? c.price {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(caption).font(.subheadline).foregroundStyle(.secondary)
+                    Text(Money.text(p, c.currency)).font(.system(.largeTitle, design: .rounded).bold().monospacedDigit())
+                    if let s = c.saving {
+                        Text("\(Money.text(s, c.currency)) less than paid").font(.headline).foregroundStyle(Color.good)
+                    } else if let s = c.maybeSaving {
+                        Text("\(Money.text(s, c.currency)) under what was paid, but not this room's price. Check it before calling.")
+                            .font(.subheadline).foregroundStyle(Color.watch)
+                    } else if c.reachedTarget, let t = c.target {
+                        Text("At or below your \(Money.text(t, c.currency)) target").font(.headline).foregroundStyle(Color.good)
+                    } else if c.closed {
+                        Text("Final payment has passed, so a lower price usually isn't refunded.").font(.subheadline).foregroundStyle(.secondary)
+                    }
+                }
+            } else {
+                Text("No price today").font(.title2.bold())
+            }
+            if c.signal && c.roomPrice == nil && c.price != nil {
+                Text("\(c.yourRoom.isEmpty ? "This room" : c.yourRoom.prefix(1).uppercased() + c.yourRoom.dropFirst()) is priced separately. This is the lowest \(c.priceType) rate, which often moves with it.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            if !c.comparable && !c.isWatching {
+                Text("This booking is a different kind of fare from the public price, so the two aren't compared.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            HStack(alignment: .top, spacing: 20) {
+                if let v = c.paid { stat("Paid", v) }
+                if let v = c.low { stat("Lowest seen", v) }
+                if c.signal, !c.exactToday, let v = c.exact { stat("This room's low", v) }
+                else if c.savedSoFar >= 1 { stat("Saved so far", c.savedSoFar) }
+                else if let v = c.first { stat("At the start", v) }
+            }
+        }
+        .padding(.vertical, 4)
+    }
+
+    private var caption: String {
+        let c = cruise
+        if c.signal && c.roomPrice == nil { return "Lowest \(c.priceType) today, whole cabin" }
+        return c.stopped ? "Last price, whole cabin" : "Today, whole cabin"
+    }
+
+    private func stat(_ name: String, _ v: Double) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(name).font(.caption).foregroundStyle(.secondary)
+            Text(Money.text(v, cruise.currency)).font(.subheadline.weight(.semibold).monospacedDigit())
+        }
+    }
+}
+
+struct HistoryChart: View {
+    let cruise: Cruise
+    @State private var picked: Date?
+
+    private struct Point: Identifiable { let id: Date; let price: Double }
+
+    private var points: [Point] { cruise.history.compactMap { h in Day.date(h.d).map { Point(id: $0, price: h.p) } } }
+
+    private var range: ClosedRange<Double> {
+        var all = points.map(\.price)
+        if let paid = cruise.paid, cruise.comparable { all.append(paid) }
+        let lo = all.min() ?? 0, hi = all.max() ?? 1, pad = max((hi - lo) * 0.15, 20)
+        return max(0, lo - pad)...(hi + pad)
+    }
+
+    private var near: Point? {
+        guard let picked else { return nil }
+        return points.min { abs($0.id.timeIntervalSince(picked)) < abs($1.id.timeIntervalSince(picked)) }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(near.map { "\(Money.text($0.price, cruise.currency)) on \($0.id.formatted(.dateTime.month(.abbreviated).day()))" }
+                 ?? (cruise.signal ? "Lowest \(cruise.priceType) rate each day" : "Each day it was checked"))
+                .font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
+            Chart {
+                ForEach(points) { p in
+                    LineMark(x: .value("Date", p.id), y: .value("Price", p.price)).interpolationMethod(.stepEnd)
+                        .foregroundStyle(Color.brand)
+                }
+                if let paid = cruise.paid, cruise.comparable {
+                    RuleMark(y: .value("Paid", paid)).lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4])).foregroundStyle(.secondary)
+                        .annotation(position: .top, alignment: .trailing) { Text("Paid").font(.caption2).foregroundStyle(.secondary) }
+                }
+                if let near {
+                    RuleMark(x: .value("Date", near.id)).foregroundStyle(.tertiary)
+                    PointMark(x: .value("Date", near.id), y: .value("Price", near.price)).foregroundStyle(Color.brand)
+                }
+            }
+            .chartYScale(domain: range)
+            .chartYAxis {
+                AxisMarks(position: .trailing) { v in
+                    AxisGridLine()
+                    AxisValueLabel { if let d = v.as(Double.self) { Text(Money.text(d.rounded(), cruise.currency)) } }
+                }
+            }
+            .chartXSelection(value: $picked)
+            .frame(height: 180)
+        }
+        .padding(.vertical, 4)
+    }
+}

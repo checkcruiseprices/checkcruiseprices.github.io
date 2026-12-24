@@ -1,0 +1,54 @@
+"""Builds CruisePrices/QuoteWeb.json: the Cruise Quote and Category Capture extensions' own code, packed for the app.
+
+The .js files in quote/ are copies from Dropbox (Claude/Cruise Quote/extension and Claude/Cruise Price Tracker/
+capture-extension). After changing an extension, copy its files here and run: python3 ios/make_quote.py
+Only shim.js, phone.js and panel.html are the app's own. Xcode would try to compile loose .js files, hence one JSON file.
+"""
+import json
+from pathlib import Path
+
+HERE = Path(__file__).parent
+SRC = HERE / "quote"
+# Wording that only fits Chrome on a Mac. Each must be found, so a changed extension can't slip through half-patched.
+WORDS = {
+    "panel.js": [("Its tab is still open.`);\n  return {links", "Try again in a few minutes.`);\n  return {links"),
+                 ("so I stopped. Its tab is still open.", "so I stopped. Its page is still open under Open pages."),
+                 ("so I stopped. The carnival.com tab is still open.", "so I stopped."),
+                 ("`Saved ${a.download} to your Downloads folder.${leftOut}`", "leftOut.trim()"),
+                 ("Open a sailing's room page and its prices appear here.", "Prices appear here."),
+                 ("check it opens normally in a tab of your own.", "check it opens normally in Safari.")],
+    "content.js": [("reload the page (⌘R)", "tap reload")],
+    "capture.js": [("the extension was updated — reload this page (⌘R)", "tap reload"), ("reload this page (⌘R) to read its prices", "tap reload to read its prices"),
+                   ("(details in the extension's panel)", "")],
+}
+
+
+def read(name):
+    s = (SRC / name).read_text()
+    for old, new in WORDS.get(name, []):
+        assert old in s, f"{name}: {old!r} is gone, update WORDS"
+        s = s.replace(old, new)
+    return s
+
+
+def on(host, *names):
+    """Extension scripts that Chrome would run only on one site."""
+    return f'if (location.hostname === "{host}") {{\n' + "\n".join(read(n) for n in names) + "\n}\n"
+
+
+RC, CCL, CEL = "www.royalcaribbean.com", "www.carnival.com", "www.celebritycruises.com"
+panel = (SRC / "panel.html").read_text().replace(
+    "<!--SCRIPTS-->", "".join(f"<script>\n{read(n)}\n</script>\n" for n in ("shim.js", "quote-logic.js", "docx-builder.js", "phone.js", "panel.js")))
+out = {
+    "panel": panel,
+    "shim": read("shim.js"),
+    "quote": on(RC, "page-read.js", "content.js") + on(CCL, "page-read.js", "carnival.js"),
+    "quotePage": on(CCL, "carnival-page.js"),        # reads Carnival's page state, so it runs in the page's own world
+    "capture": "".join(on(h, "capture.js") for h in (RC, CEL, CCL)),
+    "capturePage": on(CCL, "carnival-state.js"),
+    "template": (SRC / "docx-template.json").read_text(),
+    # The template's parts with contact details, encrypted (AES-GCM): the app file is public. APP_LETTERHEAD_KEY in AppApi.gs opens it.
+    "letterhead": (SRC / "letterhead.enc").read_text(),
+}
+(HERE / "CruisePrices" / "QuoteWeb.json").write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")))
+print({k: len(v) for k, v in out.items()})
