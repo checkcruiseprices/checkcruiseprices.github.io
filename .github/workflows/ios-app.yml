@@ -78,6 +78,7 @@ jobs:
           shot quote "quote"
           shot quote-read "quote read"
           shot edit "detail edit"
+          shot edit-discounts "detail edit discounts"
           shot reprice "detail reprice"
           shot add "add"
           shot questions "questions"

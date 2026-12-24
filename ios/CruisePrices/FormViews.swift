@@ -17,6 +17,9 @@ struct SaveSheet<Fields: View>: View {
                 if let problem { Section { Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(.red) } }
                 fields()
             }
+            #if DEBUG
+            .defaultScrollAnchor(CommandLine.arguments.contains("discounts") ? .bottom : nil)
+            #endif
             .disabled(busy)
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
@@ -82,6 +85,29 @@ struct PartyFields: View {
     }
 }
 
+struct DiscountFields: View {
+    let line: String
+    @Binding var rates: Set<String>
+    @Binding var home: String
+    var body: some View {
+        let offered = Discount.offered(line)
+        if !offered.isEmpty {
+            Section {
+                ForEach(offered, id: \.id) { d in
+                    Toggle(d.name, isOn: Binding(get: { rates.contains(d.id) }, set: { if $0 { rates.insert(d.id) } else { rates.remove(d.id) } }))
+                }
+                Picker("Lives in", selection: $home) {
+                    Text("Not set").tag("")
+                    ForEach(Discount.states, id: \.self) { Text($0).tag($0) }
+                }
+                .pickerStyle(.navigationLink)
+            } header: { Text("Discounts") } footer: {
+                Text("Turn on what anyone in the cabin qualifies for. The tracker checks these every morning, and \(line) uses the best one.")
+            }
+        }
+    }
+}
+
 struct EditView: View {
     @EnvironmentObject var store: Store
     let cruise: Cruise
@@ -99,6 +125,8 @@ struct EditView: View {
     @State private var adults: Int
     @State private var guests: Int
     @State private var daily: Bool
+    @State private var rates: Set<String>
+    @State private var home: String
 
     init(cruise c: Cruise) {
         cruise = c
@@ -109,6 +137,7 @@ struct EditView: View {
         _also = State(initialValue: c.also); _resnum = State(initialValue: c.resnum)
         _adults = State(initialValue: Int(c.adults) ?? 2); _guests = State(initialValue: Int(c.guests) ?? 2)
         _daily = State(initialValue: c.daily)
+        _rates = State(initialValue: Set(c.rates ?? [])); _home = State(initialValue: c.state ?? "")
     }
 
     private var line: Catalog.Line? { Catalog.line(cruise.line) }
@@ -131,6 +160,8 @@ struct EditView: View {
             }
             if line.party == "guests", guests != Int(cruise.guests) { ch["guests"] = guests }
         }
+        if rates != Set(cruise.rates ?? []) { ch["rates"] = rates.sorted() }
+        if home != cruise.state ?? "" { ch["state"] = home }
         if cruise.imported {
             if also != cruise.also { ch["also"] = also }
             if resnum != cruise.resnum { ch["resnum"] = resnum }
@@ -181,6 +212,7 @@ struct EditView: View {
                     }
                 }
             }
+            DiscountFields(line: cruise.line, rates: $rates, home: $home)
             Section("Alerts") {
                 Picker("Alert on a drop of", selection: $drop) {
                     ForEach(Catalog.shared.drops.contains(drop) ? Catalog.shared.drops : [drop] + Catalog.shared.drops, id: \.self) { Text($0) }

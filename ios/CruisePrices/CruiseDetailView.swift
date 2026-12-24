@@ -1,5 +1,6 @@
 import SwiftUI
 import Charts
+import SafariServices
 
 struct CruiseDetailView: View {
     @EnvironmentObject var store: Store
@@ -24,6 +25,9 @@ struct CruiseDetailView: View {
         List {
             Section { PriceHeader(cruise: c) }
             if let n = c.notice { Section { Label(n, systemImage: "info.circle").font(.subheadline) } }
+            if !c.past && PricePageButton.lines.contains(c.line) {
+                Section { PricePageButton(cruise: c) } footer: { Text(PricePageButton.note(c)) }
+            }
             if !c.isWatching && !c.stopped && !c.past {
                 Section {
                     Button { sheet = .reprice } label: { Label("I repriced this", systemImage: "checkmark.circle") }
@@ -56,6 +60,7 @@ struct CruiseDetailView: View {
                 fact("Nights", c.nights)
                 fact("Room", c.roomText)
                 fact("Party", c.party)
+                fact("Discounts", c.discounts.joined(separator: ", "))
                 if !c.isWatching && (!c.hasKeyDates || c.booked == "full") {      // otherwise it's in Key dates
                     fact(c.finalPaymentEstimated ? "Final payment (estimate)" : "Final payment", Day.long(c.finalPayment))
                 }
@@ -132,6 +137,79 @@ struct CruiseDetailView: View {
             busy = false
         }
     }
+}
+
+/// Opens this sailing on the cruise line's own site. Royal Caribbean, Celebrity and Carnival open in the page reader, which
+/// also saves the room prices it sees to the tracker; the rest open in Safari's viewer.
+struct PricePageButton: View {
+    @EnvironmentObject var store: Store
+    let cruise: Cruise
+    @StateObject private var browser = QuoteBrowser(.capture)
+    @State private var busy = false
+    @State private var reading = false
+    @State private var page: Page?
+    @State private var problem: String?
+
+    struct Page: Identifiable { let url: URL; var id: URL { url } }
+
+    static let lines = ["Royal Caribbean", "Celebrity", "Norwegian", "Carnival", "Princess", "Holland America"]
+    static let sites = QuoteBrowser.sites + ["www.ncl.com", "www.princess.com", "www.hollandamerica.com"]
+
+    /// What the page opens with, and what's left to choose on it
+    static func note(_ c: Cruise) -> String {
+        let found = c.discounts.joined(separator: ", ")
+        switch c.line {
+        case "Royal Caribbean", "Celebrity":
+            return found.isEmpty ? "No discounts are saved for this cruise. Add them in Edit and the page opens with them." : "Opens with these discounts: \(found)."
+        case "Carnival":
+            return found.isEmpty ? "Choose any discounts on Carnival's page." : "Choose these on Carnival's page: \(found)."
+        case "Norwegian":
+            return "Norwegian adds military, teacher and first responder discounts only after you verify with them."
+        default:
+            let n = c.guests.isEmpty ? (Int(c.adults) ?? 2) + c.kids.split(separator: ",").count : Int(c.guests) ?? 2
+            return n == 2 ? "Opens with 2 guests." : "Opens with 2 guests. Change it to \(n) on the page."
+        }
+    }
+
+    var body: some View {
+        Button(action: open) {
+            HStack {
+                Label("See current price", systemImage: "safari")
+                Spacer()
+                if busy { ProgressView() }
+            }
+        }
+        .disabled(busy)
+        .alert("The page didn't open", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) { Button("OK") {} } message: { Text(problem ?? "") }
+        .sheet(item: $page) { SafariPage(url: $0.url).ignoresSafeArea() }
+        .fullScreenCover(isPresented: $reading, onDismiss: { browser.closeAll() }) {
+            NavigationStack {
+                BrowserView(browser: browser)
+                    .ignoresSafeArea(.container, edges: .bottom)
+                    .navigationTitle(browser.title)
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar { PageButtons(browser: browser) { reading = false } }
+            }
+        }
+    }
+
+    private func open() {
+        busy = true
+        Task {
+            do {
+                let u = try await store.pricePage(cruise.row)
+                if browser.openPage(u, front: true) != nil { reading = true } else { page = Page(url: u) }
+            } catch is CancellationError {
+            } catch { problem = error.localizedDescription }
+            busy = false
+        }
+    }
+}
+
+struct SafariPage: UIViewControllerRepresentable {
+    let url: URL
+    func makeUIViewController(context: Context) -> SFSafariViewController { SFSafariViewController(url: url) }
+    func updateUIViewController(_ v: SFSafariViewController, context: Context) {}
 }
 
 struct KeyDateRow: View {

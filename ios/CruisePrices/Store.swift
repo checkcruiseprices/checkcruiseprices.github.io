@@ -110,6 +110,16 @@ final class Store: ObservableObject {
         return rooms
     }
 
+    /// The cruise line's own page for this sailing, party and discounts
+    func pricePage(_ row: Int) async throws -> URL {
+        if demo { return URL(string: "https://www.royalcaribbean.com/cruises")! }
+        let page = try await guarded { try API.decode(API.PricePage.self, try await API.call("price_page", ["row": row])) }
+        guard let u = URL(string: page.url), u.scheme == "https", PricePageButton.sites.contains(u.host() ?? "") else {
+            throw APIError(message: "That page isn't on a cruise line's site.")
+        }
+        return u
+    }
+
     // MARK: phone alerts
 
     func phoneAlerts() async throws -> API.Phone {

@@ -56,6 +56,7 @@ struct API {
     struct OtherList: Decodable { let others: [OtherSignup] }
     struct RoomList: Decodable { let queue: [RoomCheck] }
     struct Changed: Decodable { let cruise: Cruise?; let title, msg: String? }
+    struct PricePage: Decodable { let url: String }
     struct Pairing: Decodable { let request, sentTo: String }
     struct Paired: Decodable { let token: String }
     struct Phone: Decodable { let on: Bool; let topic: String; let addresses: [String] }
