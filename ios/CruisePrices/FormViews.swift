@@ -17,9 +17,6 @@ struct SaveSheet<Fields: View>: View {
                 if let problem { Section { Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(.red) } }
                 fields()
             }
-            #if DEBUG
-            .defaultScrollAnchor(CommandLine.arguments.contains("discounts") ? .bottom : nil)
-            #endif
             .disabled(busy)
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
