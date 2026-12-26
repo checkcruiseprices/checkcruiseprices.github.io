@@ -93,7 +93,7 @@ jobs:
           shot rooms "rooms"
           shot quote "quote"
           shot quote-read "quote read"
-          WAIT=20 shot quote-live "quote live"
+          WAIT=45 shot quote-live "quote live"
           shot edit "detail edit"
           shot reprice "detail reprice"
           shot add "add"

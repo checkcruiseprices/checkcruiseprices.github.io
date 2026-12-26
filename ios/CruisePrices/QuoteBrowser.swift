@@ -108,7 +108,11 @@ final class QuoteBrowser: NSObject, ObservableObject {
     private func askLive() {
         saved = [:]
         Task {
-            try? await Task.sleep(for: .seconds(3))
+            for _ in 0..<30 {
+                try? await Task.sleep(for: .seconds(1))
+                if (try? await panel?.evaluateJavaScript("document.readyState === 'complete' && !!document.getElementById('getQuotes')")) as? Bool == true { break }
+            }
+            try? await Task.sleep(for: .seconds(2))
             let year = Calendar.current.component(.year, from: .now) + 1
             _ = try? await panel?.callAsyncJavaScript("""
                 const m = document.getElementById('message');
