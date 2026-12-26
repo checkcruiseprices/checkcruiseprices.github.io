@@ -23,7 +23,7 @@ enum Demo {
         steps.enumerated().map { ["d": day($0.offset * 3 - (steps.count - 1) * 3), "p": from + $0.element] }
     }
 
-    static func rooms(_ list: [String]) -> [[String: Any]] {
+    static func roomPrices(_ list: [String]) -> [[String: Any]] {
         list.map { $0.split(separator: "|", omittingEmptySubsequences: false).map(String.init) }.map {
             ["type": $0[0], "name": $0[1], "code": $0[2], "total": Double($0[3])!, "own": $0[4], "assigned": ["ZI", "YO", "XB"].contains($0[2])] }
     }
@@ -32,7 +32,7 @@ enum Demo {
         let list: [[String: Any]] = [
             cruise(100001, ["guest": "Sam Rivera", "price": 2388.5, "low": 2388.5, "paid": 2640, "paid_first": 2700, "reprices": 1,
                             "category": "XB", "rates": ["senior"], "state": "North Carolina", "others": ["Interior": 1702.1, "Ocean View": 2110.4, "Balcony": 2388.5, "Suite": 4120],
-                            "rooms": rooms(["Interior|Interior|ZI|1702.1|", "Interior|Interior|4V|1790.1|", "Interior|Promenade View Interior|2T|1907.1|",
+                            "rooms": roomPrices(["Interior|Interior|ZI|1702.1|", "Interior|Interior|4V|1790.1|", "Interior|Promenade View Interior|2T|1907.1|",
                                             "Ocean View|Ocean View|YO|2110.4|", "Ocean View|Ocean View|1N|2241.4|",
                                             "Balcony|Balcony|XB|2388.5|category", "Balcony|Boardwalk View Balcony|2I|2420.5|", "Balcony|Ocean View Balcony|4D|2480.5|",
                                             "Balcony|Central Park View Balcony|2J|2495.5|", "Suite|Junior Suite|J4|4120|", "Suite|Grand Suite - 1 Bedroom|GS|6160.2|"]),
