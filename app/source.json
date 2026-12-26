@@ -17,6 +17,15 @@
       "category": "travel",
       "versions": [
         {
+          "version": "1.13",
+          "buildVersion": "14",
+          "date": "2026-12-26",
+          "localizedDescription": "Quote understands what you type: cruise line, any port, a month, nights, who's going, room types. Prices for Royal Caribbean, Celebrity, Carnival, Norwegian, Princess, Holland America and Seabourn, no ship needed. The Quote tab now updates itself.",
+          "downloadURL": "https://checkcruiseprices.github.io/app/CruisePrices-1.13.ipa",
+          "size": 865167,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "1.12",
           "buildVersion": "13",
           "date": "2026-12-26",
