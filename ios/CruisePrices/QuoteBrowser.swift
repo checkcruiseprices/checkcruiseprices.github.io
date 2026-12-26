@@ -82,7 +82,7 @@ final class QuoteBrowser: NSObject, ObservableObject {
             let year = Calendar.current.component(.year, from: .now) + 1
             _ = try? await panel?.callAsyncJavaScript("""
                 const m = document.getElementById('message');
-                m.value = 'Princess sailing from Fort Lauderdale in March of ' + year + '. I don\'t know the ship. 7 nights, balcony and suite';
+                m.value = 'Princess sailing from Fort Lauderdale in March of ' + year + '. Any ship, 7 nights, balcony and suite';
                 m.dispatchEvent(new Event('input'));
                 document.getElementById('getQuotes').click();
                 """, arguments: ["year": year], in: nil, contentWorld: .page)

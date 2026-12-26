@@ -70,6 +70,8 @@ jobs:
           mkdir -p shots
           # a blank screen makes a tiny file: wait until the app has drawn, then let it settle
           shot() {
+            # a quick look at some screens only: put their names, as a pattern, in ios/shots.only (and take it out before merging)
+            [ ! -f shots.only ] || echo "$1" | grep -qE "$(cat shots.only)" || return 0
             xcrun simctl launch --terminate-running-process "$DEV" com.justinevans.cruiseprices -demo $2
             # two drawn screens 5 seconds apart: the first can still be the screen before
             for _ in $(seq 1 25); do
