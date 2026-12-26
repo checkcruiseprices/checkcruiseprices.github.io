@@ -39,8 +39,8 @@ struct CruiseDetailView: View {
                 Section {
                     Button { openCruisingPower(c) } label: { Label("Open CruisingPower", systemImage: "arrow.up.right.square") }
                 } footer: {
-                    Text(c.resnum.isEmpty ? "Opens in Safari, where your iPhone can fill in your sign-in."
-                         : "Copies reservation \(c.resnum) and opens Safari, where your iPhone can fill in your sign-in.")
+                    Text(c.resnum.isEmpty ? "Opens in Safari, where your \(UIDevice.current.model) can fill in your sign-in."
+                         : "Copies reservation \(c.resnum) and opens Safari, where your \(UIDevice.current.model) can fill in your sign-in.")
                 }
             }
             if c.history.count > 1 { Section("Price history") { HistoryChart(cruise: c) } }
@@ -97,6 +97,7 @@ struct CruiseDetailView: View {
                 Text(c.mine ? "Hiding changes only this app. Alerts keep going." : "You tagged this reservation. Removing the tag changes only this app.")
             }
         }
+        .readable()
         #if DEBUG
         .task {
             guard CommandLine.arguments.contains("prices") else { return }
@@ -111,8 +112,9 @@ struct CruiseDetailView: View {
         .refreshable { await store.refresh() }
         .disabled(busy)
         .overlay { if busy { ProgressView() } }
-        .confirmationDialog("Stop alerts for this cruise?", isPresented: $asking, titleVisibility: .visible) {
+        .alert("Stop alerts for this cruise?", isPresented: $asking) {
             Button("Stop alerts", role: .destructive) { act(c, "stop", ["stopped": true]) }
+            Button("Cancel", role: .cancel) {}
         } message: {
             Text(c.mine ? "The tracker stops checking its price. You can turn it back on here."
                         : "\(c.email) stops getting emails about this cruise.")
@@ -368,6 +370,7 @@ struct KeyDatesView: View {
                 }
             }
         }
+        .readable()
         .overlay { if coming.isEmpty { ContentUnavailableView("Nothing coming up", systemImage: "calendar", description: Text("Key dates for booked cruises show up here.")) } }
         .navigationTitle("Key dates")
         .navigationBarTitleDisplayMode(.inline)

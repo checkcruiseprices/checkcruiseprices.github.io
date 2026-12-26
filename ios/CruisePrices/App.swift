@@ -60,6 +60,8 @@ struct Root: View {
                         .badge(store.openQuestions).tag("questions")
                     SettingsView().tabItem { Label("Settings", systemImage: "gearshape") }.tag("settings")
                 }
+                // iPad: the iPhone's tab bar along the bottom. The one at the top has no room for all five and hides Settings.
+                .environment(\.horizontalSizeClass, .compact)
             }
         }
         // Client names: covered while locked, and in the app switcher when the lock is on
@@ -72,6 +74,13 @@ struct Root: View {
             }
         }
         .task { await load() }
+        #if DEBUG
+        .task {                      // screenshots of an iPad on its side
+            guard CommandLine.arguments.contains("sideways") else { return }
+            try? await Task.sleep(for: .seconds(1))
+            (UIApplication.shared.connectedScenes.first as? UIWindowScene)?.requestGeometryUpdate(.iOS(interfaceOrientations: .landscapeRight))
+        }
+        #endif
         .onOpenURL { if $0.host() == "updates" { tab = "updates"; Task { await store.refreshUpdates() } } }      // a tapped alert
     }
 
@@ -137,13 +146,14 @@ struct SignInView: View {
                     Section {
                         Button("Email me a code", action: send).disabled(busy)
                     } footer: {
-                        Text("The code goes to your Ships Afloat inbox. You only do this once on each phone.")
+                        Text("The code goes to your Ships Afloat inbox. You only do this once on each device.")
                     }
                 }
                 if let problem = problem ?? store.error {
                     Section { Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(.red) }
                 }
             }
+            .readable()
             .overlay { if busy { ProgressView() } }
         }
     }
@@ -165,6 +175,22 @@ struct SignInView: View {
             busy = false
         }
     }
+}
+
+/// Keeps a list's lines a readable length on a wide iPad screen: a column in the middle. Narrower screens keep the usual edges.
+private struct Readable: ViewModifier {
+    @State private var width: CGFloat = 0
+    private let column: CGFloat = 720
+
+    func body(content: Content) -> some View {
+        content
+            .contentMargins(.horizontal, width > column + 40 ? (width - column) / 2 : nil, for: .scrollContent)
+            .background { GeometryReader { g in Color.clear.onAppear { width = g.size.width }.onChange(of: g.size.width) { _, w in width = w } } }
+    }
+}
+
+extension View {
+    func readable() -> some View { modifier(Readable()) }
 }
 
 extension Color {

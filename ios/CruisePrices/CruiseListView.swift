@@ -70,6 +70,7 @@ struct CruiseListView: View {
                     }
                 }
             }
+            .readable()
             .listStyle(.insetGrouped)
             .overlay {
                 if store.cruises.isEmpty {
@@ -132,6 +133,7 @@ struct FinishedView: View {
         List(store.cruises.filter { $0.group == .done }.sorted { $0.sail > $1.sail }) { c in
             NavigationLink(value: c.row) { CruiseRow(cruise: c) }
         }
+        .readable()
         .navigationTitle("Stopped and sailed")
         .navigationBarTitleDisplayMode(.inline)
     }

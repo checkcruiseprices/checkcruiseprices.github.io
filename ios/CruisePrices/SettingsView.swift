@@ -22,7 +22,7 @@ struct SettingsView: View {
                 Section {
                     NavigationLink { PhoneAlertsView() } label: { Label("Phone alerts", systemImage: "bell.badge") }
                 } footer: {
-                    Text("Get the tracker's news on this phone instead of by email.")
+                    Text("Get the tracker's news on your phone instead of by email.")
                 }
                 Section {
                     Toggle("Payment reminders", isOn: $notify)
@@ -49,15 +49,17 @@ struct SettingsView: View {
                     Text("Version \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")")
                 }
             }
+            .readable()
             .navigationTitle("Settings")
             #if DEBUG
             .navigationDestination(isPresented: $demoPhone) { PhoneAlertsView() }
             #endif
             .alert("Notifications are off for this app", isPresented: $denied) { Button("OK") {} } message: {
-                Text("Turn them on in the iPhone's Settings, under Cruise Prices.")
+                Text("Turn them on in the Settings app, under Cruise Prices.")
             }
-            .confirmationDialog("Sign out of the tracker?", isPresented: $leaving, titleVisibility: .visible) {
+            .alert("Sign out of the tracker?", isPresented: $leaving) {
                 Button("Sign out", role: .destructive) { Task { await store.signOut() } }
+                Button("Cancel", role: .cancel) {}
             } message: { Text("You'll need a new emailed code to sign back in.") }
         }
     }
@@ -110,6 +112,7 @@ struct TagView: View {
                 .disabled(saving != nil)
             }
         }
+        .readable()
         .overlay {
             if list == nil && problem == nil { ProgressView() }
             else if !search.isEmpty && found.isEmpty { ContentUnavailableView.search(text: search) }

@@ -39,7 +39,7 @@ struct API {
             throw APIError(message: "Google didn't answer properly. Try again in a minute.")
         }
         if let err = obj["error"] as? String {
-            if err == "signed_out" { throw APIError(message: "This phone is signed out of the tracker.", signedOut: true) }
+            if err == "signed_out" { throw APIError(message: "This device is signed out of the tracker.", signedOut: true) }
             throw APIError(message: err == "bad token" ? "The tracker hasn't been updated for the app yet." : err)
         }
         return data

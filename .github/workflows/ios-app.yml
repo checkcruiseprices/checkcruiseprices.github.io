@@ -103,6 +103,21 @@ jobs:
           xcrun simctl ui "$DEV" appearance dark
           shot list-dark ""
           shot detail-dark "detail"
+          # iPad, upright and on its side
+          xcrun simctl shutdown "$DEV"
+          DEV=$(xcrun simctl list devices available | grep -E '^ +iPad mini' | tail -1 | grep -oE '[0-9A-F-]{36}')
+          xcrun simctl bootstatus "$DEV" -b
+          xcrun simctl install "$DEV" build/sim/Build/Products/Debug-iphonesimulator/CruisePrices.app
+          shot ipad-list ""
+          shot ipad-balcony "balcony"
+          shot ipad-quote "quote"
+          shot ipad-edit "detail edit"
+          shot ipad-settings "settings"
+          shot ipad-side-list "sideways"
+          shot ipad-side-detail "sideways balcony"
+          shot ipad-side-quote "sideways quote"
+          shot ipad-dates "dates"
+          shot ipad-updates "updates"
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() && github.event_name == 'pull_request' }}
         with: {name: "screenshots-${{ matrix.os }}", path: ios/shots, retention-days: 7, if-no-files-found: ignore}
