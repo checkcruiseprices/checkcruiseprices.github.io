@@ -129,6 +129,19 @@ extension Cruise {
     /// and the exact one isn't known today.
     var roomPrice: Double? { signal ? (exactToday ? exact : nil) : price }
 
+    /// Royal Caribbean's cheapest balcony today is the other kind (neighborhood vs ocean view), so there's no public price for this one.
+    var otherBalcony: String? {
+        guard price == nil, !stopped, !past, !soldOut else { return nil }
+        return ["Neighborhood Balcony", "Ocean View Balcony"].first { $0 != priceType && priceType.hasSuffix(" Balcony") && others[$0] != nil }
+    }
+
+    /// This room's price from the last room check, for days without a public price.
+    var checkedRoom: (total: Double, day: String, similar: Bool)? {
+        guard otherBalcony != nil, roomPrice == nil, let rooms, let day = roomsDay, !day.isEmpty else { return nil }
+        let own = rooms.filter { $0.own == "category" }, like = own.isEmpty ? rooms.filter { $0.own == "type" } : own
+        return like.map(\.total).min().map { ($0, day, own.isEmpty && !category.isEmpty) }
+    }
+
     /// What repricing would save today, only when it's a like-for-like price and it's still possible.
     var saving: Double? {
         guard !isWatching, comparable, !closed, !past, !stopped, let paid, let now = roomPrice, paid - now >= 1 else { return nil }
@@ -187,7 +200,7 @@ extension Cruise {
             if note.contains("· party ") { return "Not on sale for this many guests right now." }
             return "\(cabin) is sold out right now, so there's no public price today."
         }
-        if price == nil && note.isEmpty { return "Not priced yet." }
+        if price == nil && note.isEmpty && otherBalcony == nil { return "Not priced yet." }
         if note.isEmpty || note == "past final payment" || note.hasPrefix("fare ") || note.hasPrefix("NCL discount") { return nil }
         return note.replacingOccurrences(of: "<[^>]+>", with: "", options: .regularExpression)
     }

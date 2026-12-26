@@ -91,6 +91,9 @@ struct RoomChecksView: View {
                         } else if let p = c.price {
                             Text(Money.text(p, c.currency)).font(.headline.monospacedDigit())
                             Text("Lowest \(c.priceType)").font(.subheadline).foregroundStyle(Color.secondary)
+                        } else if let r = c.checkedRoom {
+                            Text(Money.text(r.total, c.currency)).font(.headline.monospacedDigit())
+                            Text("\(r.similar ? "Similar room" : "Room price"), \(Day.short(r.day))").font(.subheadline).foregroundStyle(Color.secondary)
                         }
                     }
                 }

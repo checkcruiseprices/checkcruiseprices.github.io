@@ -31,11 +31,11 @@ enum Demo {
     static let cruises: [Cruise] = {
         let list: [[String: Any]] = [
             cruise(100001, ["guest": "Sam Rivera", "price": 2388.5, "low": 2388.5, "paid": 2640, "paid_first": 2700, "reprices": 1,
-                            "category": "XB", "rates": ["senior"], "state": "North Carolina", "others": ["Interior": 1702.1, "Ocean View": 2110.4, "Balcony": 2388.5, "Suite": 4120],
+                            "category": "XB", "price_type": "Ocean View Balcony", "rates": ["senior"], "state": "North Carolina", "others": ["Interior": 1702.1, "Ocean View": 2110.4, "Ocean View Balcony": 2388.5, "Suite": 4120],
                             "rooms": roomPrices(["Interior|Interior|ZI|1702.1|", "Interior|Interior|4V|1790.1|", "Interior|Promenade View Interior|2T|1907.1|",
                                             "Ocean View|Ocean View|YO|2110.4|", "Ocean View|Ocean View|1N|2241.4|",
-                                            "Balcony|Balcony|XB|2388.5|category", "Balcony|Boardwalk View Balcony|2I|2420.5|", "Balcony|Ocean View Balcony|4D|2480.5|",
-                                            "Balcony|Central Park View Balcony|2J|2495.5|", "Suite|Junior Suite|J4|4120|", "Suite|Grand Suite - 1 Bedroom|GS|6160.2|"]),
+                                            "Ocean View Balcony|Balcony|XB|2388.5|category", "Ocean View Balcony|Ocean View Balcony|4D|2480.5|", "Neighborhood Balcony|Boardwalk View Balcony|2I|2420.5|",
+                                            "Neighborhood Balcony|Central Park View Balcony|2J|2495.5|", "Suite|Junior Suite|J4|4120|", "Suite|Grand Suite - 1 Bedroom|GS|6160.2|"]),
                             "rooms_day": day(0), "rooms_nonrefundable": false,
                             "history": history(2388.5, [320, 320, 262, 262, 262, 310, 310, 251, 251, 180, 180, 122, 122, 60, 60, 0]), "last_alert": day(0)]),
             cruise(100002, ["guest": "Pat Lindqvist", "line": "Norwegian", "ship": "Norwegian Gem", "sail": day(170), "cabin": "Inside",
@@ -49,6 +49,12 @@ enum Demo {
             cruise(100006, ["guest": "Kim Duarte", "ship": "Star of the Seas", "sail": day(330), "price": NSNull(), "sold_out": true,
                             "note": "not currently sold for this party/cabin · sailing since 2026-12-07"]),
             cruise(12, ["mine": false, "imported": false, "email": "friend@example.com", "line": "Princess", "ship": "Star Princess", "cabin": "Mini-Suite", "adults": "", "guests": "3", "sail": day(143), "resnum": ""]),
+            cruise(100008, ["guest": "Robin Castellano", "ship": "Utopia of the Seas", "sail": day(90), "final_payment": day(45), "room": "Balcony – Ocean View Balcony (picked)", "category": "3D",
+                            "price": NSNull(), "price_type": "Ocean View Balcony", "low": NSNull(), "first": NSNull(), "signal": true, "your_room": "your Ocean View Balcony", "paid": 3105,
+                            "others": ["Interior": 2514.2, "Neighborhood Balcony": 2740.2, "Suite": 6490.3],
+                            "rooms": roomPrices(["Interior|Interior|ZI|2480.2|", "Neighborhood Balcony|Boardwalk View Balcony|1I|2698.2|", "Neighborhood Balcony|Central Park View Balcony|1J|2722.2|",
+                                            "Ocean View Balcony|Balcony|XB|2859.2|", "Ocean View Balcony|Ocean View Balcony|3D|3164.2|category", "Suite|Junior Suite|J4|6420.3|"]),
+                            "rooms_day": day(-1), "rooms_nonrefundable": false]),
             cruise(100007, ["stopped": true, "ship": "Explorer of the Seas"])]
         let data = try! JSONSerialization.data(withJSONObject: ["cruises": list])
         return try! API.decode(API.CruiseList.self, data).cruises

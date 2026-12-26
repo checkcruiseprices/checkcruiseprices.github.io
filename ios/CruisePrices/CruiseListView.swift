@@ -107,6 +107,7 @@ struct CruiseListView: View {
             let a = CommandLine.arguments
             if a.contains("detail") { path = [100001] }
             if a.contains("signal") { path = [100002] }
+            if a.contains("balcony") { path = [100008] }
             if a.contains("add") { adding = true }
         }
         #endif
@@ -154,6 +155,13 @@ struct CruiseRow: View {
                     Text(Money.text(p, c.currency)).font(.headline.monospacedDigit())
                     paid
                     status
+                } else if let r = c.checkedRoom {
+                    Text(Money.text(r.total, c.currency)).font(.headline.monospacedDigit())
+                    paid
+                    Text("\(r.similar ? "Similar room" : "Room price"), \(Day.short(r.day))").font(.subheadline).foregroundStyle(.secondary)
+                } else if c.otherBalcony != nil {
+                    Text("Check room").font(.subheadline.weight(.medium)).foregroundStyle(Color.watch)
+                    paid
                 } else {
                     Text(c.stopped ? "Stopped" : c.past ? "Sailed" : c.soldOut ? "Not on sale" : "No price").font(.subheadline).foregroundStyle(.secondary)
                     paid
