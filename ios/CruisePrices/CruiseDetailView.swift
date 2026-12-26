@@ -370,8 +370,17 @@ struct PriceHeader: View {
                         Text("Final payment has passed, so a lower price usually isn't refunded.").font(.subheadline).foregroundStyle(.secondary)
                     }
                 }
+            } else if let r = c.checkedRoom {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("\(r.similar ? "A similar room" : "This room") on \(Day.long(r.day)), whole cabin").font(.subheadline).foregroundStyle(.secondary)
+                    Text(Money.text(r.total, c.currency)).font(.system(.largeTitle, design: .rounded).bold().monospacedDigit())
+                }
             } else {
-                Text("No price today").font(.title2.bold())
+                Text(c.otherBalcony == nil ? "No price today" : "Check this room's price").font(.title2.bold())
+            }
+            if let other = c.otherBalcony, c.roomPrice == nil {
+                Text("Royal Caribbean's cheapest balcony today is a \(other), a different cabin type from this one. Tap See current price for today's \(c.priceType) prices.")
+                    .font(.footnote).foregroundStyle(.secondary)
             }
             if c.signal && c.roomPrice == nil && c.price != nil {
                 Text("\(c.yourRoom.isEmpty ? "This room" : c.yourRoom.prefix(1).uppercased() + c.yourRoom.dropFirst()) is priced separately. This is the lowest \(c.priceType) rate, which often moves with it.")

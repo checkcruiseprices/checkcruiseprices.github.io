@@ -84,6 +84,8 @@ jobs:
           shot detail "detail"
           shot prices "detail prices"
           shot signal "signal"
+          shot balcony "balcony"
+          shot balcony-prices "balcony prices"
           shot dates "dates"
           shot rooms "rooms"
           shot quote "quote"
