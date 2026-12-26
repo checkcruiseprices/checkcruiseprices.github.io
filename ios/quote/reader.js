@@ -84,7 +84,7 @@ const STATES = [[/\bflorida\b|\bfl\b/, ["Port Canaveral", "Fort Lauderdale", "Mi
 const REGIONS = [["Alaska", /\balaska\b/], ["Bahamas", /\bbahamas\b|\bcoco\s?cay\b|\bnassau\b/], ["Bermuda", /\bbermuda\b/],
   ["Western Caribbean", /\bwestern\s+carib+ean\b/], ["Eastern Caribbean", /\beastern\s+carib+ean\b/], ["Southern Caribbean", /\bsouthern\s+carib+ean\b/],
   ["Caribbean", /(?<!royal )\bcaribbean\b(?!\s+princess)/], ["Mexico", /\bmexic(?:o|an)\b|\bcabo\b/], ["Hawaii", /\bhawaii\b/],
-  ["Mediterranean", /\bmediterranean\b|\bgreek\s+(?:isles|islands)\b/], ["Europe", /\beurope\b|\bnorway\b|\biceland\b|\bfjords?\b/],
+  ["Mediterranean", /\bmediterranean\b|\bmed\b|\bgreek\s+(?:isles|islands)\b/], ["Europe", /\beurope\b|\bnorway\b|\biceland\b|\bfjords?\b/],
   ["Panama Canal", /\bpanama\s+canal\b/], ["Canada & New England", /\bnew\s+england\b|\bcanada\b/], ["Transatlantic", /\btrans-?atlantic\b/]];
 
 const NUM = {a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, fourteen: 14};
@@ -204,14 +204,16 @@ function readDates(low, today) {
     const from = (y, f) => { const s = f(y); return !one && s[1] < now ? f(y + 1) : s; };
     const y0 = one || now.getFullYear() + (/next\s+year/.test(t) ? 1 : 0);
     const D = (y, m, d) => new Date(y, m - 1, d);
-    const say = [[/\bspring\s+break\b/, y => [D(y, 3, 1), D(y, 4, 15)]], [/\bthanksgiving\b/, y => { const d = thanksgiving(y); return [new Date(y, 10, d.getDate() - 6), new Date(y, 10, d.getDate())]; }],
+    const say = [[/christmas\s+(?:and|&|to)\s+new\s+year/, y => [D(y, 12, 24), D(y, 12, 31)]], [/\bspring\s+break\b/, y => [D(y, 3, 1), D(y, 4, 15)]], [/\bthanksgiving\b/, y => { const d = thanksgiving(y); return [new Date(y, 10, d.getDate() - 6), new Date(y, 10, d.getDate())]; }],
       [/\bchristmas\b|\bxmas\b/, y => [D(y, 12, 18), D(y, 12, 25)]], [/\bnew\s+year'?s?\b(?!\w)/, y => [D(y, 12, 26), D(y, 12, 31)]], [/\bvalentine'?s?\b/, y => [D(y, 2, 8), D(y, 2, 14)]],
       [/\bmemorial\s+day\b/, y => { const d = 31 - (D(y, 5, 31).getDay() + 6) % 7; return [D(y, 5, d - 6), D(y, 5, d)]; }],
       [/\blabor\s+day\b/, y => { const d = 1 + (8 - D(y, 9, 1).getDay()) % 7; return [D(y, 9, d - 6), D(y, 9, d)]; }], [/\b(?:4th|fourth|4)\s+of\s+july\b/, y => [D(y, 6, 28), D(y, 7, 4)]],
       [/\bspring\b/, y => [D(y, 3, 20), D(y, 6, 15)]], [/\bsummer\b/, y => [D(y, 6, 1), D(y, 8, 31)]], [/\bfall\b|\bautumn\b/, y => [D(y, 9, 1), D(y, 11, 30)]],
       [/\bwinter\b/, y => [D(y, 12, 1), D(y + 1, 2, 28)]], [/\bnext\s+month\b/, () => [D(now.getFullYear(), now.getMonth() + 2, 1), D(now.getFullYear(), now.getMonth() + 3, 0)]]];
     const hit = say.find(([re]) => re.test(low));      // low, because "4th" lost its th above
+    const slice = !hit && one && t.match(/\b(early|beginning\s+of|start\s+of|mid(?:dle\s+of)?|late|end\s+of)[\s-]*20\d\d/);
     if (hit) span(...from(y0, hit[1]));
+    else if (slice) span(.../^(?:early|beg|start)/.test(slice[1]) ? [D(one, 1, 1), D(one, 3, 31)] : /^mid/.test(slice[1]) ? [D(one, 5, 1), D(one, 8, 31)] : [D(one, 10, 1), D(one, 12, 31)]);
   }
   if (!spans.length) return {year: one};
   let a = new Date(Math.min(...spans.map(s => s[0]))), b = new Date(Math.max(...spans.map(s => s[1])));
@@ -256,6 +258,7 @@ function readParty(low) {
   else if ((m = t.match(/\b(\d|two|three|four)\s+couples\b/))) return {cabins: Array(num(m[1])).fill("2").join(", "), stated: true, note: ""};
   else if ((m = t.match(new RegExp(`\\b(?:family|party|group)\\s+of\\s+${w}\\b|\\b${w}\\s+(?:people|persons?|guests?|passengers?|pax|travell?ers|friends|of\\s+us|ppl)\\b|\\bthere(?:'s|\\s+are|\\s+will\\s+be)\\s+${w}\\s+of\\s+us\\b`)))) {
     let all = num(m[1] || m[2] || m[3]);
+    if (!kids) kids = Math.min(all - 1, ages.filter(a => a < 18).length);
     if (/friends/.test(m[0]) && /\bme\s+and\b|\bmyself\s+and\b/.test(t)) all++;
     adults = Math.max(1, all - kids); said = true;
   }
@@ -283,6 +286,7 @@ function readParty(low) {
   const rooms = (low.match(new RegExp(`\\b${w}\\s+(?:\\w+\\s+)?(?:cabins|rooms|staterooms|balconies|interiors|suites)\\b`)) || [])[1];
   const count = rooms ? num(rooms) : 1, all = adults + kids;
   if (!said && !kids) return {cabins: count > 1 && count <= 10 ? Array(count).fill("2").join(", ") : "2", stated: false, note: ""};
+  if (count > 1 && count <= 10 && all <= 4 && /\b(?:adults?|kids?|child(?:ren)?|people|guests)\s+(?:in\s+)?each\b|\beach\s+(?:with|for|has|having)\b/.test(low)) return {cabins: Array(count).fill(`${adults}${kids ? "+" + kids : ""}`).join(", "), stated: true, note};
   if (count > 1 && count <= adults && all <= count * 4) {
     const out = [];
     let a = adults, k = kids;
@@ -299,7 +303,7 @@ function readParty(low) {
 function readRooms(low) {
   if (/\b(?:all|every|each)\s+(?:room|cabin|stateroom)?\s*(?:types?|categor(?:y|ies)|options?)\b|\beach\s+type\b/.test(low)) return ["Interior", "Oceanview", "Balcony", "Suite"];
   const no = re => new RegExp(`\\b(?:no|not|don'?t\\s+want|without|avoid|except)\\s+(?:an?\\s+|the\\s+)?(?:${re.source})`).test(low), out = [];
-  const kinds = [["Interior", /interiors?|inside(?!\s+(?:the|of))/], ["Oceanview", /ocean\s?-?views?(?!\s+balc)|window(?:s)?\b/], ["Balcony", /balcon(?:y|ies)|\bbalc\b|verandas?h?/], ["Suite", /suites?/]];
+  const kinds = [["Interior", /interiors?|inside(?!\s+(?:the|of))|studios?\b/], ["Oceanview", /ocean\s?-?views?(?!\s+balc)|window(?:s)?\b/], ["Balcony", /balcon(?:y|ies)|\bbalc\b|verandas?h?|concierge\s+class|aqua\s?class/], ["Suite", /suites?|\bhaven\b|penthouses?|neptune/]];
   for (const [name, re] of kinds) if (re.test(low) && !no(re)) out.push(name);
   if (/mini\s?-?suite/.test(low) && !out.includes("Suite")) out.push("Suite");
   if (!out.length && /\bcheapest\b|\blowest\s+price\b/.test(low) && /\bany\s+(?:room|cabin)\b|\bcheapest\s+(?:room|cabin|option)\b/.test(low)) out.push("Interior");
@@ -316,6 +320,14 @@ function readShips(text) {
     text = text.replace(re, " ");
   }
   for (const [re, line] of NOT_OURS) text = text.replace(new RegExp(re.source, "gi"), m => { theirs.push({name: m.replace(/\b\w/g, c => c.toUpperCase()), line}); return " "; });
+  // "NCL Prima" or "Norwegian Aqua or Luna": a ship's short name counts once its line is named and Royal Caribbean isn't
+  const said = text.toLowerCase(), named = l => LINES[l].re.test(said) || ours.some(s => s.line === l);
+  if (!LINES.RCCL.re.test(said)) for (const [line, prefix, fleet] of FLEETS) if (named(line)) for (const [code, name] of Object.entries(fleet)) {
+    const short = name.replace(/^(?:Carnival|Celebrity|Norwegian|Seabourn) | Princess$/, "");
+    if (short === name || /^(?:Caribbean|Island|Grand)$/.test(short) || !new RegExp(`\\b${short}\\b(?!\\s+(?:Island|Lauderdale))`).test(line === "CARNIVAL" ? text.replace(/cape\s+liberty/gi, "") : text)) continue;
+    ours.push({name, code: prefix + code, line});
+    text = text.replace(new RegExp(`\\b${short}\\b`, "g"), " ");
+  }
   text = text.replace(/cape\s+liberty/gi, " ");                         // a port, not the Liberty
   const rc = !Object.entries(LINES).some(([k, l]) => k !== "RCCL" && l.re.test(text.toLowerCase())) || LINES.RCCL.re.test(text.toLowerCase());
   for (const [code, name] of Object.entries(SHIPS)) {
