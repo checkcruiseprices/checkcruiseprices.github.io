@@ -235,7 +235,11 @@ final class QuoteBrowser: NSObject, ObservableObject {
         guard var top = host.window?.rootViewController else { return }
         while let next = top.presentedViewController { top = next }
         let sheet = UIActivityViewController(activityItems: [item], applicationActivities: nil)
-        sheet.popoverPresentationController?.sourceView = host
+        if let pop = sheet.popoverPresentationController {        // iPad: in the middle, not pointing at anything
+            pop.sourceView = host
+            pop.sourceRect = CGRect(x: host.bounds.midX, y: host.bounds.midY, width: 0, height: 0)
+            pop.permittedArrowDirections = []
+        }
         top.present(sheet, animated: true)
     }
 }

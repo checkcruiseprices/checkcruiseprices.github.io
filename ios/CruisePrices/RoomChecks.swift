@@ -52,6 +52,7 @@ struct RoomChecksView: View {
                 }
             }
         }
+        .readable()
         .overlay {
             if mine.isEmpty && !loaded && problem == nil { ProgressView() }
             else if loaded && mine.isEmpty { ContentUnavailableView("Nothing to check", systemImage: "checkmark.circle", description: Text("None of your cruises need a room price looked up.")) }

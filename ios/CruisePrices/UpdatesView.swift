@@ -25,6 +25,7 @@ struct UpdatesView: View {
                     }
                 }
             }
+            .readable()
             .overlay {
                 if let u = store.updates {
                     if u.updates.isEmpty {
@@ -84,6 +85,7 @@ struct UpdateView: View {
                 }
             }
         }
+        .readable()
         .navigationTitle(Day.heading(update.day))
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -125,6 +127,7 @@ struct PhoneAlertsView: View {
             }
             if let problem { Section { Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(Color.watch) } }
         }
+        .readable()
         .overlay { if phone == nil && problem == nil { ProgressView() } }
         .navigationTitle("Phone alerts")
         .navigationBarTitleDisplayMode(.inline)

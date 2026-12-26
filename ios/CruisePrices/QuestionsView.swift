@@ -23,6 +23,7 @@ struct QuestionsView: View {
                 }
                 if let e = store.questionsError { Label(e, systemImage: "exclamationmark.triangle").foregroundStyle(Color.watch) }
             }
+            .readable()
             .overlay {
                 if let list = store.questions {
                     if list.questions.isEmpty {
