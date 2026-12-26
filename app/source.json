@@ -17,6 +17,15 @@
       "category": "travel",
       "versions": [
         {
+          "version": "1.10",
+          "buildVersion": "11",
+          "date": "2026-12-25",
+          "localizedDescription": "Royal Caribbean's neighborhood balconies (Central Park, Boardwalk, Surfside) are now their own cabin type, apart from ocean view balconies. When the cheapest balcony is the other type, the app shows your own room's last checked price instead.",
+          "downloadURL": "https://checkcruiseprices.github.io/app/CruisePrices-1.10.ipa",
+          "size": 803486,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "1.9",
           "buildVersion": "10",
           "date": "2026-12-25",
