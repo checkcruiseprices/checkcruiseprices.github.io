@@ -22,7 +22,7 @@ struct SettingsView: View {
                 Section {
                     NavigationLink { PhoneAlertsView() } label: { Label("Phone alerts", systemImage: "bell.badge") }
                 } footer: {
-                    Text("Get the tracker's news on this phone instead of by email.")
+                    Text("Get the tracker's news on your phone instead of by email.")
                 }
                 Section {
                     Toggle("Payment reminders", isOn: $notify)

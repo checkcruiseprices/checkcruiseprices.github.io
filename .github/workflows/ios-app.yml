@@ -116,6 +116,8 @@ jobs:
           shot ipad-side-list "sideways"
           shot ipad-side-detail "sideways balcony"
           shot ipad-side-quote "sideways quote"
+          shot ipad-dates "dates"
+          shot ipad-updates "updates"
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() && github.event_name == 'pull_request' }}
         with: {name: "screenshots-${{ matrix.os }}", path: ios/shots, retention-days: 7, if-no-files-found: ignore}

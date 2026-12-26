@@ -60,6 +60,8 @@ struct Root: View {
                         .badge(store.openQuestions).tag("questions")
                     SettingsView().tabItem { Label("Settings", systemImage: "gearshape") }.tag("settings")
                 }
+                // iPad: the iPhone's tab bar along the bottom. The one at the top has no room for all five and hides Settings.
+                .environment(\.horizontalSizeClass, .compact)
             }
         }
         // Client names: covered while locked, and in the app switcher when the lock is on
