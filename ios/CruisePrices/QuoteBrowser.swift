@@ -23,10 +23,40 @@ final class QuoteBrowser: NSObject, ObservableObject {
     private var saved: [String: Any] = [:]
     private var watching: [NSKeyValueObservation] = []
 
-    private static let web: [String: String] = {
-        guard let url = Bundle.main.url(forResource: "QuoteWeb", withExtension: "json"), let data = try? Data(contentsOf: url) else { return [:] }
-        return (try? JSONDecoder().decode([String: String].self, from: data)) ?? [:]
+    /// The quote's own code: the copy in the app, or a newer one from the public site (kept on the phone), so most changes need no app update
+    private static var web: [String: String] = {
+        let inApp = Bundle.main.url(forResource: "QuoteWeb", withExtension: "json").flatMap { try? Data(contentsOf: $0) }.flatMap(read) ?? [:]
+        let kept = (try? Data(contentsOf: newest)).flatMap(read) ?? [:]
+        return made(kept) > made(inApp) ? kept : inApp
     }()
+    private static let newest = URL.applicationSupportDirectory.appending(path: "QuoteWeb.json")
+    private static let source = URL(string: "https://checkcruiseprices.github.io/ios/CruisePrices/QuoteWeb.json")!
+    private static var looked = Date.distantPast
+    nonisolated private static func made(_ w: [String: String]) -> Int { Int(w["made"] ?? "") ?? 0 }
+
+    /// Only a complete copy that this version of the app can run
+    nonisolated private static func read(_ data: Data) -> [String: String]? {
+        guard let w = try? JSONDecoder().decode([String: String].self, from: data), w["panel"]?.contains("getQuotes") == true, w["shim"] != nil,
+              let needs = Int(w["needs"] ?? ""), needs <= Int(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "") ?? 0 else { return nil }
+        return w
+    }
+
+    /// Looks for a newer quote on the public site. It takes over at once unless you've started one; then it waits for the next launch.
+    func refresh() async {
+        guard mode == .quote, Self.looked.timeIntervalSinceNow < -120 else { return }
+        Self.looked = .now
+        var r = URLRequest(url: Self.source)
+        r.cachePolicy = .reloadIgnoringLocalCacheData
+        guard let (data, response) = try? await Self.session.data(for: r), (response as? HTTPURLResponse)?.statusCode == 200,
+              let w = Self.read(data), Self.made(w) > Self.made(Self.web) else { return }
+        try? FileManager.default.createDirectory(at: URL.applicationSupportDirectory, withIntermediateDirectories: true)
+        try? data.write(to: Self.newest, options: .atomic)
+        let busy = try? await panel?.evaluateJavaScript("running || document.getElementById('message').value !== ''") as? Bool
+        guard busy == false, pages.isEmpty else { return }
+        Self.web = w
+        panel?.loadHTMLString(w["panel"] ?? "", baseURL: nil)
+    }
+
     private static let world = WKContentWorld.world(name: "cruise-prices")
     static let sites = ["www.royalcaribbean.com", "www.celebritycruises.com", "www.carnival.com", "www.ncl.com", "www.princess.com",
                         "www.hollandamerica.com", "www.seabourn.com", "www.vikingcruises.com"]
@@ -373,6 +403,8 @@ struct QuoteView: View {
                     }
                 }
         }
+        .task { await browser.refresh() }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in Task { await browser.refresh() } }
         .alert("That page didn't open", isPresented: Binding(get: { browser.problem != nil }, set: { if !$0 { browser.problem = nil } })) {
             Button("OK") {}
         } message: { Text(browser.problem ?? "") }

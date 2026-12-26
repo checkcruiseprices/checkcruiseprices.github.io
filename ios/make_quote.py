@@ -5,6 +5,7 @@ capture-extension). After changing an extension, copy its files here and run: py
 shim.js, phone.js, reader.js, finder.js, panel.js and panel.html are the app's own; quote-logic.js has Princess added. Keep those when copying. Xcode would try to compile loose .js files, hence one JSON file.
 """
 import json
+import time
 from pathlib import Path
 
 HERE = Path(__file__).parent
@@ -50,5 +51,13 @@ out = {
     # The template's parts with contact details, encrypted (AES-GCM): the app file is public. APP_LETTERHEAD_KEY in AppApi.gs opens it.
     "letterhead": (SRC / "letterhead.enc").read_text(),
 }
-(HERE / "CruisePrices" / "QuoteWeb.json").write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")))
+# The app loads the newest copy of this file from the public site (QuoteBrowser.refresh), so merging a change here is publishing it.
+# made: newer wins. needs: the lowest app build that can run it; raise it when shim.js or finder.js asks the app for something new.
+target = HERE / "CruisePrices" / "QuoteWeb.json"
+old = json.loads(target.read_text()) if target.exists() else {}
+out["needs"] = "14"
+out["made"] = old.get("made", "0")
+if out != old:
+    out["made"] = str(int(time.time()))
+target.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")))
 print({k: len(v) for k, v in out.items()})

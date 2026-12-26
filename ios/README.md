@@ -13,6 +13,8 @@ test files, screenshots or pull request text. The tracker, its data and its emai
   quote has grown past its extension: `reader.js` (understands the message), `finder.js` (finds sailings and lowest prices on seven lines'
   public searches), `panel.js` and `panel.html` are the app's own, and `quote-logic.js` has small additions. The Word
   letterhead (`letterhead.enc`) is encrypted; the bridge gives a signed-in phone the key.
+- **Quote changes without an app update**: since 1.13 the app loads the newest `CruisePrices/QuoteWeb.json` from this public site, so merging a
+  rebuilt one publishes it. Raise `needs` in `make_quote.py` when it relies on something new in the app itself.
 - **Ship lists**: `python3 ios/make_catalog.py <tracker folder>` after a fleet refresh.
 - **Builds**: the *iPhone app* workflow makes the install file (unsigned, SideStore signs it) and screenshots with made-up data.
   It runs here because builds are free in a public repository; in the private one they use up the tracker's monthly allowance.
