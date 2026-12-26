@@ -44,16 +44,7 @@ struct CruiseDetailView: View {
                 }
             }
             if c.history.count > 1 { Section("Price history") { HistoryChart(cruise: c) } }
-            if !c.others.isEmpty {
-                Section("Cabin types today") {
-                    ForEach(c.others.sorted { $0.value < $1.value }, id: \.key) { name, price in
-                        LabeledContent {
-                            Text(Money.text(price, c.currency)).monospacedDigit()
-                                .foregroundStyle(name == c.priceType ? Color.primary : Color.secondary)
-                        } label: { Text(name).fontWeight(name == c.priceType ? .semibold : .regular) }
-                    }
-                }
-            }
+            CabinTypeList(cruise: c)
             RoomPriceList(cruise: c)
             if c.hasKeyDates {
                 Section {
@@ -110,7 +101,7 @@ struct CruiseDetailView: View {
         .task {
             guard CommandLine.arguments.contains("prices") else { return }
             try? await Task.sleep(for: .seconds(1))
-            scroll.scrollTo("rooms-Interior", anchor: .top)
+            scroll.scrollTo("rooms-Interior", anchor: CommandLine.arguments.contains("types") ? .bottom : .top)
         }
         #endif
         }
@@ -237,6 +228,41 @@ struct SafariPage: UIViewControllerRepresentable {
     func updateUIViewController(_ v: SFSafariViewController, context: Context) {}
 }
 
+/// The lowest price of every cabin type, and why when there isn't one.
+struct CabinTypeList: View {
+    let cruise: Cruise
+
+    var body: some View {
+        let c = cruise, types = c.cabinTypes, day = String(c.checked.prefix(10))
+        if !types.isEmpty {
+            Section {
+                ForEach(types, id: \.self) { row($0) }
+            } header: {
+                Text(day.isEmpty || day == Day.string(Date()) ? "Cabin types today" : "Cabin types on \(Day.long(day))")
+            } footer: {
+                if types.contains(where: { !$0.none && ($0.total == nil || !$0.day.isEmpty) }) {
+                    Text("Royal Caribbean's daily prices include only the cheapest kind of balcony. Tap See current price to update the other kind.")
+                }
+            }
+        }
+    }
+
+    private func row(_ t: CabinType) -> some View {
+        let own = t.name == cruise.priceType
+        return LabeledContent {
+            VStack(alignment: .trailing, spacing: 2) {
+                if let p = t.total {
+                    Text(Money.text(p, cruise.currency)).monospacedDigit().foregroundStyle(own ? Color.primary : Color.secondary)
+                    if !t.day.isEmpty { Text(t.day == Day.string(Date()) ? "Room page, today" : "Room page, \(Day.short(t.day))").font(.footnote).foregroundStyle(.secondary) }
+                } else {
+                    Text(t.none ? "None for \(cruise.headcount)" : "See current price").font(.subheadline).foregroundStyle(.secondary)
+                }
+            }
+        } label: { Text(CabinType.label(t.name)).fontWeight(own ? .semibold : .regular) }
+        .accessibilityElement(children: .combine)
+    }
+}
+
 /// Every room price on this sailing, by cabin type, with the booked category highlighted.
 struct RoomPriceList: View {
     let cruise: Cruise
@@ -247,7 +273,7 @@ struct RoomPriceList: View {
         if !rooms.isEmpty {
             Section {
                 ForEach(types, id: \.self) { type in
-                    Text(type).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                    Text(CabinType.label(type)).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
                         .accessibilityAddTraits(.isHeader)
                         .listRowSeparator(.hidden, edges: .bottom)
                         .id("rooms-" + type)

@@ -14,6 +14,17 @@ struct RoomPrice: Decodable, Hashable {
     let assigned: Bool              // the cruise line picks the cabin
 }
 
+/// One cabin type's lowest price. No price and `none` false: the cruise line's daily prices don't include it.
+struct CabinType: Decodable, Hashable {
+    let name: String
+    let total: Double?
+    let day: String                 // set when the price is from a room page, not the morning check
+    let none: Bool                  // none on sale for this party
+
+    /// "Ocean View" alone is easily read as an ocean view balcony.
+    static func label(_ name: String) -> String { name == "Ocean View" ? "Ocean View (window)" : name }
+}
+
 struct Cruise: Decodable, Identifiable, Hashable {
     let row: Int
     let mine, imported: Bool
@@ -44,6 +55,7 @@ struct Cruise: Decodable, Identifiable, Hashable {
     let rooms: [RoomPrice]?         // every price the cruise line's page showed, by cabin type
     let roomsDay: String?
     let roomsNonrefundable: Bool?
+    let types: [CabinType]?         // every cabin type on the ship, cheapest first in cabinTypes
 
     var id: Int { row }
 }
@@ -133,6 +145,18 @@ extension Cruise {
     var otherBalcony: String? {
         guard price == nil, !stopped, !past, !soldOut else { return nil }
         return ["Neighborhood Balcony", "Ocean View Balcony"].first { $0 != priceType && priceType.hasSuffix(" Balcony") && others[$0] != nil }
+    }
+
+    /// Cheapest first, then the types without a price.
+    var cabinTypes: [CabinType] {
+        (types ?? others.map { CabinType(name: $0.key, total: $0.value, day: "", none: false) })
+            .sorted { ($0.total ?? .infinity, $0.name) < ($1.total ?? .infinity, $1.name) }
+    }
+
+    /// "3 guests", for "None for 3 guests"
+    var headcount: String {
+        let n = Int(guests) ?? (Int(adults) ?? 2) + kids.split(whereSeparator: { $0 == "," || $0 == " " }).count
+        return n == 1 ? "1 guest" : "\(n) guests"
     }
 
     /// This room's price from the last room check, for days without a public price.
