@@ -75,7 +75,7 @@ function gratuityFor(rate, nights, guests) {
 }
 
 function sortReadings(readings) {
-  return [...readings].sort((a, b) => a.sailDate.localeCompare(b.sailDate) || a.shipCode.localeCompare(b.shipCode) ||
+  return [...readings].sort((a, b) => a.sailDate.localeCompare(b.sailDate) || a.shipCode.localeCompare(b.shipCode) || (a.nights || 0) - (b.nights || 0) ||
     a.adults + a.children - b.adults - b.children || a.children - b.children);
 }
 
@@ -83,8 +83,9 @@ function sortReadings(readings) {
 function buildQuote(readings, opts) {
   const blocks = new Map(), details = new Map(), flags = [];
   let hasCarnival = false;
+  const leadOnly = new Set();
   for (const r of sortReadings(readings)) {
-    const key = r.shipCode + r.sailDate;
+    const key = r.shipCode + r.sailDate + (r.line ? r.packageCode : "");      // some lines sell a 7 and a 14 night cruise from the same day
     if (!blocks.has(key)) {
       const nights = r.nights ? ` · ${plural(r.nights, "night")}` : "";
       const head = `${shipName(r.shipCode, r.shipName)} · ${niceDate(r.sailDate)}${nights}${r.port ? ` from ${r.port}` : ""}`;
@@ -92,14 +93,20 @@ function buildQuote(readings, opts) {
       details.set(key, [head]);
     }
     const who = partyLabel(r.adults, r.children), guests = r.adults + r.children;
-    if (r.line === "CARNIVAL" && r.rates.every(x => x.lead)) {
-      // Carnival's search gives one lowest price per room type, not GTY vs room selection.
-      for (const t of TYPE_ORDER.filter(x => opts.rooms.includes(x))) {
-        const rate = r.rates.find(x => x.cabin === CABINS[t]);
+    if (r.line && r.rates.every(x => x.lead)) {
+      // The other lines' searches give one lowest price per room type, not GTY vs room selection. A line's own names (Mini-Suite,
+      // AquaClass, The Haven) each get a row under the type they belong to.
+      const site = r.lineName || "Carnival";
+      const kinds = TYPE_ORDER.filter(x => opts.rooms.includes(x)).flatMap(t => {
+        const own = r.rates.filter(x => x.cabin === CABINS[t]);
+        return own.length ? own.map(x => [x.label || t, x]) : [[t, null]];
+      });
+      if (opts.gratuities && r.line !== "SEABOURN") leadOnly.add(site);
+      for (const [t, rate] of kinds) {
         const label = t === "Oceanview" ? "Ocean View" : t;
         blocks.get(key).push({text: rate ? `${label} (lowest price) · ${who} · ${money0(rate.total)} incl. taxes & fees${r.military ? " (military rate)" : ""}`
                                          : `${label} · ${who} · not available`});
-        details.get(key).push(rate ? `${label} · ${who}: Carnival lowest price ${money2(rate.total)}` : `${label} · ${who}: not listed`);
+        details.get(key).push(rate ? `${label} · ${who}: ${site} lowest price ${money2(rate.total)}` : `${label} · ${who}: not listed`);
       }
       continue;
     }
@@ -131,7 +138,8 @@ function buildQuote(readings, opts) {
     typeof x === "string" ? x : x.text + (mixed && x.nrd ? " *" : "")).join("\n")).join("\n\n");
   if (mixed) client += "\n\n* Non-refundable deposit rate.";
   else if (flags.length && flags.every(Boolean)) client += "\n\nRates shown are non-refundable deposit rates.";
-  if (hasCarnival && opts.gratuities) client += "\n\nCarnival prices don't include gratuities.";
+  if (hasCarnival && opts.gratuities) leadOnly.add("Carnival");
+  if (leadOnly.size) client += `\n\n${[...leadOnly].join(" and ")} prices don't include gratuities.`;
   return {client, details: [...details.values()].map(rows => rows.join("\n")).join("\n\n")};
 }
 
@@ -218,7 +226,7 @@ function carnivalReadings(json, code, guests, want, military) {
 
 // A clean public link to one sailing: its itinerary page when known, otherwise a search for that ship and date.
 function sailingUrl(reading, paths = {}) {
-  if (reading.line === "CARNIVAL") return reading.url;
+  if (reading.line) return reading.url;
   const path = reading.packageCode && paths[reading.packageCode];
   if (path) return `https://www.royalcaribbean.com${path}?sailDate=${reading.sailDate}&packageCode=${reading.packageCode}&country=USA`;
   return searchUrl(reading.shipCode, reading.sailDate, reading.sailDate);

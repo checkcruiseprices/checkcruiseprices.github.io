@@ -9,7 +9,9 @@ test files, screenshots or pull request text. The tracker, its data and its emai
 - **Key dates** (`KeyDates.swift`): worked out on the phone from each line's usual rules (looked up Dec 23, 2026). Lines change these,
   so recheck the table now and then.
 - **Quote tab and Rooms to check** (`QuoteBrowser.swift`): the owner's two Chrome extensions, running their own code in the app's web
-  views. Copies live in `quote/`; after changing an extension, copy its files there and run `python3 ios/make_quote.py`. The Word
+  views. Copies live in `quote/`; after changing an extension, copy its files there and run `python3 ios/make_quote.py`. Since 1.13 the
+  quote has grown past its extension: `reader.js` (understands the message), `finder.js` (finds sailings and lowest prices on seven lines'
+  public searches), `panel.js` and `panel.html` are the app's own, and `quote-logic.js` has small additions. The Word
   letterhead (`letterhead.enc`) is encrypted; the bridge gives a signed-in phone the key.
 - **Ship lists**: `python3 ios/make_catalog.py <tracker folder>` after a fleet refresh.
 - **Builds**: the *iPhone app* workflow makes the install file (unsigned, SideStore signs it) and screenshots with made-up data.
