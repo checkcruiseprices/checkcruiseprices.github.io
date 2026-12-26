@@ -7,6 +7,13 @@ struct PricePoint: Decodable, Hashable {
     let p: Double
 }
 
+/// One room category's price on this sailing. own: "category" = the one booked, "type" = the same kind of room.
+struct RoomPrice: Decodable, Hashable {
+    let type, name, code, own: String
+    let total: Double
+    let assigned: Bool              // the cruise line picks the cabin
+}
+
 struct Cruise: Decodable, Identifiable, Hashable {
     let row: Int
     let mine, imported: Bool
@@ -34,6 +41,9 @@ struct Cruise: Decodable, Identifiable, Hashable {
     let history: [PricePoint]
     let rates: [String]?            // "senior", "military", "police"; missing in a list saved by an older version
     let state: String?
+    let rooms: [RoomPrice]?         // every price the cruise line's page showed, by cabin type
+    let roomsDay: String?
+    let roomsNonrefundable: Bool?
 
     var id: Int { row }
 }

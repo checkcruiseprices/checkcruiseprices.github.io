@@ -82,6 +82,7 @@ jobs:
           }
           shot list ""
           shot detail "detail"
+          shot prices "detail prices"
           shot signal "signal"
           shot dates "dates"
           shot rooms "rooms"

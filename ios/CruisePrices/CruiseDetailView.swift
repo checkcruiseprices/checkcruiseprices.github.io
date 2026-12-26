@@ -23,6 +23,7 @@ struct CruiseDetailView: View {
     }
 
     private func content(_ c: Cruise) -> some View {
+        ScrollViewReader { scroll in
         List {
             Section { PriceHeader(cruise: c) }
             if let n = c.notice { Section { Label(n, systemImage: "info.circle").font(.subheadline) } }
@@ -53,6 +54,7 @@ struct CruiseDetailView: View {
                     }
                 }
             }
+            RoomPriceList(cruise: c)
             if c.hasKeyDates {
                 Section {
                     ForEach(c.keyDates) { KeyDateRow(date: $0) }
@@ -103,6 +105,14 @@ struct CruiseDetailView: View {
             } footer: {
                 Text(c.mine ? "Hiding changes only this app. Alerts keep going." : "You tagged this reservation. Removing the tag changes only this app.")
             }
+        }
+        #if DEBUG
+        .task {
+            guard CommandLine.arguments.contains("prices") else { return }
+            try? await Task.sleep(for: .seconds(1))
+            scroll.scrollTo("rooms-Interior", anchor: .top)
+        }
+        #endif
         }
         .navigationTitle(c.title)
         .navigationBarTitleDisplayMode(.inline)
@@ -225,6 +235,69 @@ struct SafariPage: UIViewControllerRepresentable {
     let url: URL
     func makeUIViewController(context: Context) -> SFSafariViewController { SFSafariViewController(url: url) }
     func updateUIViewController(_ v: SFSafariViewController, context: Context) {}
+}
+
+/// Every room price on this sailing, by cabin type, with the booked category highlighted.
+struct RoomPriceList: View {
+    let cruise: Cruise
+
+    var body: some View {
+        let c = cruise, rooms = c.rooms ?? [], day = c.roomsDay ?? ""
+        let types = rooms.reduce(into: [String]()) { if !$0.contains($1.type) { $0.append($1.type) } }
+        if !rooms.isEmpty {
+            Section {
+                ForEach(types, id: \.self) { type in
+                    Text(type).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                        .accessibilityAddTraits(.isHeader)
+                        .listRowSeparator(.hidden, edges: .bottom)
+                        .id("rooms-" + type)
+                    ForEach(rooms.filter { $0.type == type }, id: \.self) { row($0) }
+                }
+            } header: {
+                Text(day == Day.string(Date()) ? "All room prices today" : "All room prices on \(Day.long(day))")
+            } footer: { Text(note(rooms)) }
+        } else if canRead && !c.past && !c.stopped {
+            Section("All room prices") {
+                Text("Tap See current price above. When you close the page, every room price on it is listed here.")
+                    .font(.subheadline).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    /// Lines whose prices come from the page he opens; the tracker reads the others each morning.
+    private var canRead: Bool { ["Royal Caribbean", "Celebrity"].contains(cruise.line) }
+
+    private func row(_ r: RoomPrice) -> some View {
+        let own = !r.own.isEmpty
+        return HStack(alignment: .firstTextBaseline) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(r.name.isEmpty ? r.type : r.name).fontWeight(own ? .semibold : .regular)
+                Text([r.code, r.assigned ? "they pick the cabin" : ""].filter { !$0.isEmpty }.joined(separator: " · "))
+                    .font(.footnote).foregroundStyle(.secondary)
+                if own { Text(label(r)).font(.footnote.weight(.semibold)).foregroundStyle(Color.brand) }
+            }
+            Spacer(minLength: 12)
+            Text(Money.text(r.total, cruise.currency)).monospacedDigit().fontWeight(own ? .semibold : .regular)
+        }
+        .listRowBackground(own ? Color.brand.opacity(0.16) : nil)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func label(_ r: RoomPrice) -> String {
+        let mine = cruise.isWatching ? "The" : "Your"
+        if r.own == "category" { return cruise.isWatching ? "The category you're watching" : "Your category" }
+        return cruise.category.isEmpty ? "\(mine) room type" : "\(mine) room type, booked as \(cruise.category)"
+    }
+
+    private func note(_ rooms: [RoomPrice]) -> String {
+        var s = ["Whole cabin, for this party."]
+        if canRead { s.append("The page shows the cheapest category of each room type. Tap See current price to update this list.") }
+        if cruise.roomsNonrefundable == true { s.append("These are non-refundable deposit prices. This booking's deposit is refundable.") }
+        if !cruise.category.isEmpty && !rooms.contains(where: { !$0.own.isEmpty }) {
+            s.append("Category \(cruise.category) isn't in the list, so it may be sold out.")
+        }
+        return s.joined(separator: " ")
+    }
 }
 
 struct KeyDateRow: View {
