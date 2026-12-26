@@ -17,6 +17,15 @@
       "category": "travel",
       "versions": [
         {
+          "version": "1.11",
+          "buildVersion": "12",
+          "date": "2026-12-25",
+          "localizedDescription": "Cabin types now lists every Royal Caribbean class: a price, the last room page's price with its date, or none on sale for your party.",
+          "downloadURL": "https://checkcruiseprices.github.io/app/CruisePrices-1.11.ipa",
+          "size": 815282,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "1.10",
           "buildVersion": "11",
           "date": "2026-12-25",
