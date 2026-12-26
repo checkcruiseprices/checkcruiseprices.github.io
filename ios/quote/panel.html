@@ -42,28 +42,34 @@ pre{white-space:pre-wrap;font:inherit;margin:0;padding:12px 16px}
 .others tr:first-child th{border-top:0}
 .others td:last-child,.others th:last-child{text-align:right;white-space:nowrap}
 .check>span{padding:9px 0}
+.heard{display:flex;flex-wrap:wrap;gap:6px;margin:10px 4px 0}.heard:empty{display:none}
+.heard span{background:color-mix(in srgb,var(--accent) 14%,transparent);border-radius:14px;padding:4px 10px;font-size:15px}
+.heard .guess{background:transparent;box-shadow:inset 0 0 0 1px var(--line);color:var(--muted)}
+.item .sub{color:var(--muted)}
 </style></head><body>
 <h2>Client message</h2>
-<div class="card"><textarea id="message" rows="4" placeholder="Paste it here to fill in the form" aria-label="Client message"></textarea></div>
+<div class="card"><textarea id="message" rows="4" placeholder="Paste it, or type what they want: 7 nights from Miami in March 2027, 2 adults and 2 kids, balcony" aria-label="Client message"></textarea></div>
+<div id="heard" class="heard" role="status"></div>
+<div id="readNote" class="note warn"></div>
 
 <h2>Trip</h2>
 <div class="card">
-  <label class="field"><span>Ships</span><input type="text" id="ships" placeholder="Utopia, Oasis" autocorrect="off"></label>
-  <label class="field"><span>From</span><input type="date" id="start"></label>
-  <label class="field"><span>To</span><input type="date" id="end"></label>
+  <label class="field"><span>Line</span><input type="text" id="lines" placeholder="Royal Caribbean first" autocorrect="off"></label>
+  <label class="field"><span>Ships</span><input type="text" id="ships" placeholder="Any ship" autocorrect="off"></label>
+  <label class="field"><span>Earliest</span><input type="date" id="start"></label>
+  <label class="field"><span>Latest</span><input type="date" id="end"></label>
   <label class="field"><span>Ports</span><input type="text" id="ports" placeholder="Any port" autocorrect="off"></label>
   <label class="field"><span>Nights</span><input type="text" id="nights" placeholder="Any, or 2-4" inputmode="numbers-and-punctuation"></label>
   <label class="field"><span>Cabins</span><input type="text" id="cabins" value="2" inputmode="numbers-and-punctuation"></label>
   <label class="check">Military rate (Carnival)<input type="checkbox" id="military"></label>
 </div>
-<div id="readNote" class="note warn"></div>
 <div class="note muted">2 means 2 adults. 2+1 means 2 adults and 1 child, 12 or under. Count kids 13 and up as adults.</div>
 <div class="row"><button id="getQuotes" class="primary">Get quotes</button><button id="stop" hidden>Stop</button><button id="priceAll" hidden>Price all</button><button id="newQuote">New quote</button></div>
 <div id="err" class="note bad" role="alert"></div>
 <div id="progress" class="note muted" role="status"></div>
 <div id="jobNotes" class="note warn" style="white-space:pre-wrap"></div>
 
-<div id="sailingsBox" hidden><h2>Sailings found</h2><div id="sailings" class="card"></div></div>
+<div id="sailingsBox" hidden><h2>Sailings found <span id="foundCount"></span></h2><div id="foundNote" class="note muted" style="margin:0 4px 8px"></div><div id="sailings" class="card"></div></div>
 
 <h2>Rooms</h2>
 <div class="card">

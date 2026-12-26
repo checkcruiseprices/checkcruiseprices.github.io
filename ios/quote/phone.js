@@ -2,9 +2,11 @@
 // share sheet, and text is copied or shared by iOS. Loaded before panel.js.
 (() => {
   const ask = window.__cqAsk;
-  window.fetch = async url => {
+  window.fetch = async (url, opts = {}) => {
     if (url === "app:docx-template.json") { const t = await ask({op: "template"}); return {ok: true, json: async () => t}; }
-    throw new Error("only cruise-line tabs load anything");      // Carnival's search then runs inside a carnival.com tab
+    // The cruise lines' public searches go through the app; it allows only those addresses
+    const r = await ask({op: "fetch", url: String(url), method: opts.method || "GET", headers: opts.headers || {}, body: opts.body || ""});
+    return {ok: r.status === 200, status: r.status, text: async () => r.text, json: async () => JSON.parse(r.text)};
   };
   const share = async text => { if (text) await ask({op: "shareText", text}); };
   Object.defineProperty(navigator, "clipboard", {configurable: true, value: {writeText: text => ask({op: "copy", text})}});

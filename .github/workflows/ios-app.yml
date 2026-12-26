@@ -75,7 +75,7 @@ jobs:
             for _ in $(seq 1 25); do
               sleep 2; xcrun simctl io "$DEV" screenshot --type=jpeg "shots/$1.jpg" 2>/dev/null
               [ "$(stat -f%z "shots/$1.jpg")" -gt 95000 ] || continue
-              sleep 5; xcrun simctl io "$DEV" screenshot --type=jpeg "shots/$1.jpg"
+              sleep "${WAIT:-5}"; xcrun simctl io "$DEV" screenshot --type=jpeg "shots/$1.jpg"
               [ "$(stat -f%z "shots/$1.jpg")" -gt 95000 ] && return
             done
             echo "$1 never drew"
@@ -91,6 +91,7 @@ jobs:
           shot rooms "rooms"
           shot quote "quote"
           shot quote-read "quote read"
+          WAIT=20 shot quote-live "quote live"
           shot edit "detail edit"
           shot reprice "detail reprice"
           shot add "add"
@@ -111,6 +112,7 @@ jobs:
           shot ipad-list ""
           shot ipad-balcony "balcony"
           shot ipad-quote "quote"
+          WAIT=20 shot ipad-live "quote live"
           shot ipad-edit "detail edit"
           shot ipad-settings "settings"
           shot ipad-side-list "sideways"

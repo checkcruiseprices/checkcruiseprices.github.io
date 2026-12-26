@@ -28,7 +28,19 @@ final class QuoteBrowser: NSObject, ObservableObject {
         return (try? JSONDecoder().decode([String: String].self, from: data)) ?? [:]
     }()
     private static let world = WKContentWorld.world(name: "cruise-prices")
-    static let sites = ["www.royalcaribbean.com", "www.celebritycruises.com", "www.carnival.com"]
+    static let sites = ["www.royalcaribbean.com", "www.celebritycruises.com", "www.carnival.com", "www.ncl.com", "www.princess.com",
+                        "www.hollandamerica.com", "www.seabourn.com", "www.vikingcruises.com"]
+    /// The cruise lines' public searches the quote may ask (finder.js). Nothing else, and never a booking.
+    private static let searches = ["https://www.royalcaribbean.com/cruises/graph", "https://www.celebritycruises.com/graph", "https://www.carnival.com/cruisesearch/api/search?",
+                                   "https://www.ncl.com/api/v2/vacations/search?", "https://www.ncl.com/api/vacation-builder/v2/itinerary/",
+                                   "https://www.princess.com/assetroot/js/global/princess-libs.combined.js", "https://gw.api.princess.com/pcl-web/internal/resdb/",
+                                   "https://gw.api.princess.com/pcl-web/internal/caps/pc/pricing/v1/cruises", "https://www.hollandamerica.com/search/halcruisesearch?",
+                                   "https://www.hollandamerica.com/api/v2/", "https://www.seabourn.com/search/sbncruisesearch?"]
+    private static let session: URLSession = {
+        let c = URLSessionConfiguration.ephemeral       // no cookies or history kept
+        c.timeoutIntervalForRequest = 45
+        return URLSession(configuration: c)
+    }()
     private var file: URL { URL.applicationSupportDirectory.appending(path: mode == .quote ? "quote.json" : "capture.json") }
 
     init(_ mode: Mode) {
@@ -42,6 +54,7 @@ final class QuoteBrowser: NSObject, ObservableObject {
         if mode == .quote { makePanel() }
         #if DEBUG
         if mode == .quote && CommandLine.arguments.contains("read") { readDemoPage() }
+        if mode == .quote && CommandLine.arguments.contains("live") { askLive() }
         #endif
     }
 
@@ -56,6 +69,23 @@ final class QuoteBrowser: NSObject, ObservableObject {
             try? await Task.sleep(for: .seconds(6))
             close(id)
             _ = try? await panel?.evaluateJavaScript("document.getElementById('rooms').scrollIntoView(); 0")
+        }
+    }
+    #endif
+
+    #if DEBUG
+    /// Types a request and presses Get quotes, against Princess's real public search: checks the whole way through on iOS.
+    private func askLive() {
+        saved = [:]
+        Task {
+            try? await Task.sleep(for: .seconds(3))
+            let year = Calendar.current.component(.year, from: .now) + 1
+            _ = try? await panel?.callAsyncJavaScript("""
+                const m = document.getElementById('message');
+                m.value = 'Princess sailing from Fort Lauderdale in March of ' + year + '. I don\'t know the ship. 7 nights, balcony and suite';
+                m.dispatchEvent(new Event('input'));
+                document.getElementById('getQuotes').click();
+                """, arguments: ["year": year], in: nil, contentWorld: .page)
         }
     }
     #endif
@@ -171,6 +201,7 @@ final class QuoteBrowser: NSObject, ObservableObject {
         case "front": show(m["id"] as? Int)
         case "which": return ["id": front ?? 0]
         case "search": return try await carnivalSearch(m["id"] as? Int ?? 0, m["url"] as? String ?? "")
+        case "fetch": return try await fetch(m)
         case "template": return try await template()
         case "copy": UIPasteboard.general.string = m["text"] as? String
         case "shareText": share(m["text"] as? String ?? "")
@@ -195,6 +226,20 @@ final class QuoteBrowser: NSObject, ObservableObject {
         }
         objectWillChange.send()
         panel?.callAsyncJavaScript("window.__cqChanged(changes)", arguments: ["changes": changes], in: nil, in: .page)
+    }
+
+    /// One request to a cruise line's public search, for the quote panel
+    private func fetch(_ m: [String: Any]) async throws -> [String: Any] {
+        guard let s = m["url"] as? String, Self.searches.contains(where: s.hasPrefix), let url = URL(string: s) else { throw APIError(message: "not a search address") }
+        var r = URLRequest(url: url)
+        r.httpMethod = m["method"] as? String ?? "GET"
+        for (k, v) in m["headers"] as? [String: String] ?? [:] { r.setValue(v, forHTTPHeaderField: k) }
+        if let body = m["body"] as? String, !body.isEmpty { r.httpBody = Data(body.utf8) }
+        #if DEBUG
+        if CommandLine.arguments.contains("-demo"), !CommandLine.arguments.contains("live") { throw APIError(message: "no network in the demo") }
+        #endif
+        let (data, response) = try await Self.session.data(for: r)
+        return ["status": (response as? HTTPURLResponse)?.statusCode ?? 0, "text": String(decoding: data, as: UTF8.self)]
     }
 
     /// Carnival's public cruise search, asked from inside a carnival.com page like the site does. Booking pages are never called.
@@ -308,6 +353,14 @@ struct QuoteView: View {
                                 Section("Browse, and rooms you open are added") {
                                     Button("Royal Caribbean") { browse("https://www.royalcaribbean.com/cruises") }
                                     Button("Carnival") { browse("https://www.carnival.com/cruise-search") }
+                                }
+                                Section("Just to look") {
+                                    Button("Celebrity") { browse("https://www.celebritycruises.com/cruises") }
+                                    Button("Norwegian") { browse("https://www.ncl.com/vacations") }
+                                    Button("Princess") { browse("https://www.princess.com/cruise-search/cruises/") }
+                                    Button("Holland America") { browse("https://www.hollandamerica.com/en/us/find-a-cruise") }
+                                    Button("Seabourn") { browse("https://www.seabourn.com/en/us/find-a-cruise") }
+                                    Button("Viking") { browse("https://www.vikingcruises.com/oceans/search-cruises/index.html") }
                                 }
                                 if !browser.open.isEmpty {
                                     Section("Open pages") {
