@@ -17,6 +17,15 @@
       "category": "travel",
       "versions": [
         {
+          "version": "1.12",
+          "buildVersion": "13",
+          "date": "2026-12-26",
+          "localizedDescription": "Fills the whole screen on iPad, upright or sideways. The iPhone layout is the same.",
+          "downloadURL": "https://checkcruiseprices.github.io/app/CruisePrices-1.12.ipa",
+          "size": 827248,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "1.11",
           "buildVersion": "12",
           "date": "2026-12-25",
