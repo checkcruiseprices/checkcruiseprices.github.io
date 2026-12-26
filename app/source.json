@@ -17,6 +17,15 @@
       "category": "travel",
       "versions": [
         {
+          "version": "1.9",
+          "buildVersion": "10",
+          "date": "2026-12-25",
+          "localizedDescription": "Every room price on a sailing, with your category highlighted.",
+          "downloadURL": "https://checkcruiseprices.github.io/app/CruisePrices-1.9.ipa",
+          "size": 797595,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "1.8",
           "buildVersion": "9",
           "date": "2026-12-24",
