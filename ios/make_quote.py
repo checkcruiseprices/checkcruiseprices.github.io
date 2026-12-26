@@ -2,9 +2,10 @@
 
 The .js files in quote/ are copies from Dropbox (Claude/Cruise Quote/extension and Claude/Cruise Price Tracker/
 capture-extension). After changing an extension, copy its files here and run: python3 ios/make_quote.py
-Only shim.js, phone.js and panel.html are the app's own. Xcode would try to compile loose .js files, hence one JSON file.
+shim.js, phone.js, reader.js, finder.js, panel.js and panel.html are the app's own; quote-logic.js has Princess added. Keep those when copying. Xcode would try to compile loose .js files, hence one JSON file.
 """
 import json
+import time
 from pathlib import Path
 
 HERE = Path(__file__).parent
@@ -38,7 +39,7 @@ def on(host, *names):
 
 RC, CCL, CEL = "www.royalcaribbean.com", "www.carnival.com", "www.celebritycruises.com"
 panel = (SRC / "panel.html").read_text().replace(
-    "<!--SCRIPTS-->", "".join(f"<script>\n{read(n)}\n</script>\n" for n in ("shim.js", "quote-logic.js", "docx-builder.js", "phone.js", "panel.js")))
+    "<!--SCRIPTS-->", "".join(f"<script>\n{read(n)}\n</script>\n" for n in ("shim.js", "quote-logic.js", "reader.js", "finder.js", "docx-builder.js", "phone.js", "panel.js")))
 out = {
     "panel": panel,
     "shim": read("shim.js"),
@@ -50,5 +51,13 @@ out = {
     # The template's parts with contact details, encrypted (AES-GCM): the app file is public. APP_LETTERHEAD_KEY in AppApi.gs opens it.
     "letterhead": (SRC / "letterhead.enc").read_text(),
 }
-(HERE / "CruisePrices" / "QuoteWeb.json").write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")))
+# The app loads the newest copy of this file from the public site (QuoteBrowser.refresh), so merging a change here is publishing it.
+# made: newer wins. needs: the lowest app build that can run it; raise it when shim.js or finder.js asks the app for something new.
+target = HERE / "CruisePrices" / "QuoteWeb.json"
+old = json.loads(target.read_text()) if target.exists() else {}
+out["needs"] = "14"
+out["made"] = old.get("made", "0")
+if out != old:
+    out["made"] = str(int(time.time()))
+target.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")))
 print({k: len(v) for k, v in out.items()})

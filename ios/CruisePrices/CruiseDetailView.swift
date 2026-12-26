@@ -171,7 +171,7 @@ struct PricePageButton: View {
     struct Page: Identifiable { let url: URL; var id: URL { url } }
 
     static let lines = ["Royal Caribbean", "Celebrity", "Norwegian", "Carnival", "Princess", "Holland America"]
-    static let sites = QuoteBrowser.sites + ["www.ncl.com", "www.princess.com", "www.hollandamerica.com"]
+    static let sites = QuoteBrowser.sites
 
     /// What the page opens with, and what's left to choose on it
     static func note(_ c: Cruise) -> String {
