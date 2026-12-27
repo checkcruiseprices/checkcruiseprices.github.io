@@ -99,9 +99,20 @@ function addOffer(o) {
   return guarded(notes => runJobs(parsed.cabins.map(([a, c]) => [o.link, a, c]), notes));
 }
 
+const currentQuote = () => buildQuote(state.readings, {...state.prefs, paths: state.sailingPaths});
+function pageLink(url, text) {
+  const a = document.createElement("a");
+  a.href = url;
+  a.textContent = text;
+  a.title = "Open this sailing on the cruise line's site";
+  a.addEventListener("click", e => { e.preventDefault(); chrome.tabs.create({url, active: true}); });
+  return a;
+}
+
 function renderQuote() {
-  const {client, details} = buildQuote(state.readings, state.prefs);
-  $("quote").textContent = client || "Open a sailing's room page and its prices appear here.";
+  const {client, details} = currentQuote();
+  $("quote").textContent = client ? "" : "Open a sailing's room page and its prices appear here.";
+  for (const part of client.split(/(https:\/\/\S+)/)) $("quote").append(part.startsWith("https://") ? pageLink(part, part) : part);
   $("quote").className = client ? "" : "muted";
   $("details").textContent = details;
   $("detailsBox").hidden = !details;
@@ -113,11 +124,7 @@ function renderQuote() {
     div.className = "item";
     const when = r.when ? ` · read ${new Date(r.when).toLocaleTimeString([], {hour: "numeric", minute: "2-digit"})}` : "";      // none in a quote saved before Dec 27, 2026
     const text = document.createElement("span");
-    const open = document.createElement("a");
-    open.href = sailingUrl(r, state.sailingPaths);
-    open.textContent = `${shipName(r.shipCode, r.shipName)} · ${niceDate(r.sailDate)}`;
-    open.title = "Open this sailing on the cruise line's site";
-    open.addEventListener("click", e => { e.preventDefault(); chrome.tabs.create({url: open.href, active: true}); });
+    const open = pageLink(sailingUrl(r, state.sailingPaths), `${shipName(r.shipCode, r.shipName)} · ${niceDate(r.sailDate)}`);
     text.append(open, ` · ${partyLabel(r.adults, r.children)}${when}`);
     const x = document.createElement("button");
     x.className = "x";
@@ -582,7 +589,7 @@ $("makeDoc").addEventListener("click", async () => {
   }
 });
 $("copy").addEventListener("click", async () => {
-  const {client} = buildQuote(state.readings, state.prefs);
+  const {client} = currentQuote();
   if (!client) return;
   await navigator.clipboard.writeText(client);
   $("status").textContent = "Copied.";
