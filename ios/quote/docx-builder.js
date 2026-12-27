@@ -87,9 +87,8 @@ function sailingHeading(r) {
 
 // Royal Caribbean's published policy for reservations created on or after Oct 11, 2026, read from royalcaribbean.com/faq
 // (booking-cancellation-refund-policy, final-payment-schedule-policy) on the date below. Re-check it and update this
-// date when the policy changes. Exception not modeled: 10-14 night Alaska, Hawaii, Transpacific, Panama Canal and Pacific
-// Coastal sailings departing on or after Apr 11, 2028 have final payment at 120 days, not 90.
-const POLICY_CHECKED = "Nov 4, 2026";
+// date when the policy changes.
+const POLICY_CHECKED = "Dec 26, 2026";
 const CANCELLATION = [
   {min: 1, max: 4, label: "FOR 1 TO 4 NIGHTS CRUISES (including Holiday sailings)", rows: [
     ["75 days or more prior to the first day of the Cruise", "No charge (except for Nonrefundable Deposit amounts)"],
@@ -104,30 +103,46 @@ const CANCELLATION = [
 const FINAL_PAYMENT = [{min: 1, max: 4, days: 75, label: "1 to 4 night cruises"}, {min: 5, max: 14, days: 90, label: "5 to 14 night cruises"},
                        {min: 15, max: Infinity, days: 120, label: "15 night or longer cruises"}];
 
-function finalPaymentSentence(nightsList) {
-  const used = FINAL_PAYMENT.filter(f => nightsList.some(n => n >= f.min && n <= f.max));
-  if (!used.length) return "";
-  if (used.length === 1) return `Final payment is due ${used[0].days} days before sailing.`;
-  return `Final payment is due ${used.map(f => `${f.days} days before sailing for ${f.label}`).join(", ")}.`;
+// Days before sailing that Royal Caribbean wants final payment
+function royalFinalDays(r) {
+  if (r.nights >= 10 && r.sailDate >= "2028-04-11" && /alaska|hawaii|transpacific|panama canal|pacific coast/i.test(r.itineraryName || "")) return 120;
+  return FINAL_PAYMENT.find(f => r.nights >= f.min && r.nights <= f.max).days;
+}
+
+// "Final payment is due 120 days before sailing: Jan 8, 2027." with each sailing's own date. A date that has passed means paying in full at booking.
+function finalPaymentSentence(readings, daysFor, today = new Date()) {
+  const now = new Date(today.getTime() - today.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  const sailings = [...new Map(readings.filter(r => r.nights).map(r => {
+    const days = daysFor(r), due = new Date(Date.parse(r.sailDate + "T00:00:00Z") - days * 86400000).toISOString().slice(0, 10);
+    return [r.sailDate + days, {sail: r.sailDate, days, due}];
+  })).values()].sort((x, y) => x.sail.localeCompare(y.sail));
+  const lengths = [...new Set(sailings.map(x => x.days))].sort((x, y) => x - y);
+  if (!lengths.length) return "";
+  const start = `Final payment is due ${lengths.join(" or ")} days before sailing`;
+  if (sailings.every(x => x.due <= now)) return `${start}, so full payment is due at booking.`;
+  if (sailings.length === 1) return `${start}: ${niceDate(sailings[0].due)}.`;
+  const past = sailings.filter(x => x.due <= now).map(x => niceDate(x.sail)), parts = past.length ? [`at booking for ${past.join(" and ")}`] : [];
+  return `${start}: ` + [...parts, ...sailings.filter(x => x.due > now).map(x => `${niceDate(x.due)} for ${niceDate(x.sail)}`)].join("; ") + ".";
 }
 
 function policyTable(section) {
   const small = 16, border = '<w:tblBorders>' + ["top", "left", "bottom", "right", "insideH", "insideV"].map(s => `<w:${s} w:val="single" w:sz="6" w:space="0" w:color="000000"/>`).join("") + "</w:tblBorders>";
-  const c = (t, bold) => `<w:tc><w:tcPr><w:tcW w:w="4680" w:type="dxa"/></w:tcPr>${para(t, {bold, size: small})}</w:tc>`;
+  const c = (t, bold, keepNext) => `<w:tc><w:tcPr><w:tcW w:w="4680" w:type="dxa"/></w:tcPr>${para(t, {bold, size: small, keepNext})}</w:tc>`;
   const rows = [["IF CANCELLATION IS MADE", "CANCELLATION CHARGE"], ...section.rows];
   return para(section.label, {bold: true, size: small, before: 60, after: 20, keepNext: true}) +
     `<w:tbl><w:tblPr><w:tblW w:w="9360" w:type="dxa"/>${border}<w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid><w:gridCol w:w="4680"/><w:gridCol w:w="4680"/></w:tblGrid>` +
-    rows.map((r, i) => `<w:tr><w:trPr><w:cantSplit/></w:trPr>${c(r[0], i === 0)}${c(r[1], i === 0)}</w:tr>`).join("") + "</w:tbl>";
+    rows.map((r, i) => `<w:tr><w:trPr><w:cantSplit/></w:trPr>${c(r[0], i === 0, i < rows.length - 1)}${c(r[1], i === 0, i < rows.length - 1)}</w:tr>`).join("") + "</w:tbl>";
 }
 
 // Justin's closing paragraph, with the final-payment days matching these sailings, then each cancellation table they need.
-function policySection(readings, allNrd) {
+function policySection(readings, allNrd, today) {
   const nights = [...new Set(readings.map(r => r.nights).filter(Boolean))];
   const text = [
     allNrd ? "" : "Some of the pricings above are REFUNDABLE deposit, based on booking class.",
     "Information on refundable/non-refundable will be provided on request.",
     "All sailings can have REFUNDABLE deposit for higher cost, based on availability.",
-    finalPaymentSentence(nights),
+    depositSentence(readings, royalDeposit, "suites 10% of the fare if higher"),
+    finalPaymentSentence(readings, royalFinalDays, today),
     "In the event of a change to Ship or Sail Date, Royal Caribbean charges a $100/person fee.",
     "In the event of cancellation, the standard Royal Caribbean cancellation policy will be in effect, listed below.",
     "Ships Afloat Travel does not charge fees for any reason.",
@@ -137,12 +152,97 @@ function policySection(readings, allNrd) {
     para(`Royal Caribbean policy as of ${POLICY_CHECKED}.`, {size: 14, before: 30});
 }
 
-// The other lines' own rules aren't written out here, so the document doesn't quote any
-function otherPolicies(lines, alone) {
-  if (!lines.length) return "";
-  const names = lines.map(l => GRATUITY[l].name).join(" and ");
-  return para(`For ${names}, deposit, final payment, change and cancellation terms are the cruise line's own and will be provided on request.` +
-    (alone ? " Ships Afloat Travel does not charge fees for any reason." : ""), {size: 16, before: 140, after: 30});
+// The other lines' rules for bookings made now, in the US. Read on OTHER_CHECKED from each line's own site: final payment
+// (Carnival's and Celebrity's from smartcruiser.com, matching where their charges start), cancellation charges and
+// refunds. Deposit amounts for Princess, Celebrity and Carnival are from smartcruiser.com. Re-check them with Royal's.
+//   carnival.com/legal/cancellation-refund-policy, celebritycruises.com and princess.com cancellation policies,
+//   ncl.com terms (bookings from Dec 10, 2026), hollandamerica.com (from Sept 29, 2026), seabourn.com (from Dec 17, 2024)
+const OTHER_CHECKED = "Dec 26, 2026";
+const NONE = "No charge (except non-refundable deposits)", ALL = "100% of total price (No refund)";
+const FAR = /alaska|africa|asia|japan|austral|zealand|europe|mediterr|greek|greece|italy|spain|france|baltic|british|ireland|iceland|norw|fjord|scandinav|canary|hawaii|middle east|arabia|panama canal|south america|antarctic|south pacific|tahiti|polynesia|trans-?atlantic|trans-?pacific|reposition/i;
+const NEAR = /bermuda|bahama|canada|new england|caribbean|mexic|baja|weekend|pacific coast|west coast|key west|florida/i;
+const chargeRows = (...list) => list.map(([days, charge], i) => [`${days} days${/^\d+$/.test(days) ? " or less" : ""}`.replace("+ days", " days or more") + (i ? "" : " before sailing"), charge]);
+const byNights = (nights, ...steps) => steps.find(([max]) => nights <= max)[1];
+
+const royalDeposit = r => /bermuda/i.test(r.itineraryName || "") && r.nights < 10 ? "$250" : byNights(r.nights, [5, "$100"], [9, "$250"], [14, "$450"], [Infinity, "$500"]);
+
+// Each rule: days = final payment, name and rows = its cancellation table
+const OTHER_POLICIES = {
+  CELEBRITY: {
+    deposit: r => (/galapagos/i.test(r.itineraryName || "") ? "$900" : byNights(r.nights, [5, "$100"], [8, "$250"], [9, ""], [Infinity, "$450"])),
+    suites: "suites 10% of the fare if higher",
+    change: "Non-refundable deposits are not returned, and a fee applies to change ship or sail date.",
+    rule: r => /galapagos/i.test(r.itineraryName || "")
+      ? {days: 120, name: "GALAPAGOS CRUISES", rows: chargeRows(["120+", "$100/person fee"], ["119 to 91", "25% of total price"], ["90 to 61", "50% of total price"], ["60 to 31", "75% of total price"], ["30", "No refund, except taxes and fees"])}
+      : r.nights <= 5
+        ? {days: 75, name: "1 TO 5 NIGHT CRUISES", rows: chargeRows(["75+", NONE], ["74 to 61", "50% of total price"], ["60 to 31", "75% of total price"], ["30", "No refund, except taxes and fees"])}
+        : {days: 120, name: "6 NIGHT OR LONGER CRUISES", rows: chargeRows(["120+", NONE], ["119 to 90", "25% of total price"], ["89 to 61", "50% of total price"], ["60 to 31", "75% of total price"], ["30", "No refund, except taxes and fees"])},
+  },
+  CARNIVAL: {
+    deposit: r => (FAR.test(r.itineraryName || "") ? "$400" : byNights(r.nights, [3, "$100"], [5, "$150"], [9, "$250"], [Infinity, "$400"])),
+    change: "Early Saver deposits are non-refundable: cancel before final payment and the deposit, less $50/person, becomes a future cruise credit.",
+    rule: r => r.nights <= 5 && !FAR.test(r.itineraryName || "")
+      ? {days: 76, name: "2 TO 5 DAY CRUISES", rows: chargeRows(["76+", NONE], ["75 to 56", "Deposit"], ["55 to 30", "50% of total price, or the deposit if greater"], ["29 to 15", "75% of total price, or the deposit if greater"], ["14", ALL])}
+      : {days: 91, name: r.nights > 5 ? "6 DAY OR LONGER CRUISES" : "ALASKA, EUROPE, TRANSATLANTIC AND PANAMA CANAL CRUISES", rows: chargeRows(["91+", NONE], ["90 to 56", "Deposit"], ["55 to 30", "50% of total price, or the deposit if greater"], ["29 to 15", "75% of total price, or the deposit if greater"], ["14", ALL])},
+  },
+  NCL: {
+    deposit: r => byNights(r.nights, [3, "$100"], [5, "$150"], [8, "$250"], [Infinity, "$450"]),
+    suites: "suites and The Haven 10% of the fare",
+    change: "Refunds and changes depend on the fare: Flexible is refundable before final payment, Early Advantage has a non-refundable deposit and a change fee, and Essential allows no changes.",
+    // A 5 to 8 day trip whose region isn't clear gets the earlier final payment date
+    rule: r => {
+      const name = r.itineraryName || "", near = NEAR.test(name) && !FAR.test(name);
+      const days = r.nights <= 4 ? 75 : r.nights <= 8 && near ? 90 : 120;
+      return {days, name: days === 75 ? "1 TO 4 DAY CRUISES" : days === 90 ? "5 TO 8 DAY CARIBBEAN, BERMUDA, CANADA, MEXICO AND U.S. COAST CRUISES" :
+                r.nights >= 9 ? "9 DAY OR LONGER CRUISES" : "5 DAY OR LONGER ALASKA, EUROPE, HAWAII AND OTHER DISTANT CRUISES",
+              rows: chargeRows([`${days}+`, NONE], [`${days - 1} to 61`, "50% of total price"], ["60 to 31", "75% of total price"], ["30", ALL])};
+    },
+  },
+  PRINCESS: {
+    deposit: r => byNights(r.nights, [5, "$125"], [9, "$300"], [44, "$500"], [Infinity, "30% of the fare"]),
+    suites: "double for suites, except Mini-Suites",
+    change: "Deposits are non-refundable unless the refundable upgrade is bought. A change of sail date or name counts as a cancellation.",
+    rule: r => r.nights <= 44
+      ? {days: 120, name: "CRUISES UP TO 44 DAYS", rows: chargeRows(["120+", "Deposit (unless refundable)"], ["119 to 113", "25% of total price"], ["112 to 91", "50% of total price"], ["90 to 61", "75% of total price"], ["60", ALL])}
+      : {days: 120, name: "CRUISES OF 45 DAYS OR MORE (10% of the fare is due at booking, 20% by 320 days before sailing)", rows: chargeRows(["121+", "Deposit (unless refundable)"], ["120 to 113", "30% of total price"], ["112 to 61", "50% of total price"], ["60", ALL])},
+  },
+  HAL: {
+    change: "Promotional non-refundable deposits are not returned. A change of sail date or name counts as a cancellation.",
+    rule: r => /\bgrand (world )?voyage|grand world/i.test(r.itineraryName || "")
+      ? {days: 120, name: "GRAND WORLD AND GRAND VOYAGES", rows: chargeRows(["120+", NONE], ["119 to 113", "Deposit"], ["112 to 76", "50% of total price"], ["75", ALL])}
+      : {days: 120, name: "ALL CRUISES", rows: chargeRows(["120+", NONE], ["119 to 91", "25% of total price"], ["90 to 61", "50% of total price"], ["60", ALL])},
+  },
+  SEABOURN: {
+    change: "Promotional non-refundable deposits are not returned. Moving to another sailing counts as a cancellation.",
+    rule: r => r.nights <= 21
+      ? {days: 120, name: "CRUISES UP TO 21 DAYS", rows: chargeRows(["121+", "$100/person, returned as a 1-year future cruise credit"], ["120 to 91", "15% of total price"], ["90 to 61", "50% of total price"], ["60 to 46", "75% of total price"], ["45", ALL])}
+      : r.nights <= 69
+        ? {days: 150, name: "CRUISES OF 22 TO 69 DAYS", rows: chargeRows(["151+", "$250/person"], ["150 to 121", "15% of total price"], ["120 to 91", "50% of total price"], ["90 to 76", "75% of total price"], ["75", ALL])}
+        : {days: 180, name: "CRUISES OF 70 DAYS OR MORE", rows: chargeRows(["181+", "$500/person"], ["180 to 151", "15% of total price"], ["150 to 121", "50% of total price"], ["120 to 91", "75% of total price"], ["90", ALL])},
+  },
+};
+
+// "The standard deposit is $250/person (double for suites)."
+function depositSentence(readings, depositFor, suites) {
+  const amounts = [...new Set(readings.filter(r => r.nights).map(r => (depositFor ? depositFor(r) : "")))];
+  if (!amounts.length || amounts.includes("")) return "The deposit amount is confirmed at booking.";
+  return `The standard deposit is ${amounts.map(a => (a.startsWith("$") ? `${a}/person` : a)).join(" or ")}${amounts.length > 1 ? ", depending on the sailing" : ""}${suites && amounts.some(a => a.startsWith("$")) ? ` (${suites})` : ""}.`;
+}
+
+// One short paragraph and the matching cancellation table for each other line in the quote
+function otherPolicies(readings, today) {
+  const lines = [...new Set(readings.map(r => r.line).filter(Boolean))];
+  return lines.map((line, i) => {
+    const name = GRATUITY[line].name, policy = OTHER_POLICIES[line], mine = readings.filter(r => r.line === line);
+    const fees = i === lines.length - 1 && readings.every(r => r.line) ? "Ships Afloat Travel does not charge fees for any reason." : "";
+    const rules = mine.map(r => (r.nights && policy ? policy.rule(r) : null));
+    if (rules.includes(null)) return para(`${name}: deposit, final payment, change and cancellation terms will be provided on request. ${fees}`.trim(), {size: 16, before: 140, after: 30});
+    const text = [`${name}:`, depositSentence(mine, policy.deposit, policy.suites), finalPaymentSentence(mine, r => policy.rule(r).days, today), policy.change,
+                  "Cancellation charges are listed below.", fees].filter(Boolean).join(" ");
+    const tables = [...new Map(rules.map(x => [x.name, x])).values()];
+    return para(text, {size: 16, before: 140, after: 30}) + tables.map(t => policyTable({label: `${name.toUpperCase()}: ${t.name}`, rows: t.rows})).join("") +
+      para(`${name} policy as of ${OTHER_CHECKED}.`, {size: 14, before: 30});
+  }).join("");
 }
 
 // How much gratuities change each room, stated once at the top. It depends on guests and nights, and suites pay a higher rate.
@@ -235,7 +335,7 @@ function documentBody(readings, opts, title, today = new Date(), links = []) {
   return para(title, {bold: true, center: true, after: 40, size: 26}) + para("Room Prices:", {bold: true, keepNext: true, size: 20}) +
     notes.filter(Boolean).map(n => para(n, {bullet: true, size: 19})).join("") + blocks.join("") +
     otherOptionsSection(opts.others, links) +
-    (royal.length ? policySection(royal, nrd.length > 0 && nrd.every(Boolean)) : "") + otherPolicies(others, !royal.length);
+    (royal.length ? policySection(royal, nrd.length > 0 && nrd.every(Boolean), today) : "") + otherPolicies(readings, today);
 }
 
 // --- Minimal .zip writer (stored, not compressed); Word reads these fine. ---
@@ -276,4 +376,4 @@ function docxFiles(template, readings, opts, title, today) {
 }
 const buildDocx = (...args) => zipFiles(docxFiles(...args));
 
-if (typeof module !== "undefined") module.exports = {finalPaymentSentence, policySection, buildDocx, documentBody, otherOptionsSection, zipFiles, crc32, roomsOfType, roomTotal, gratuityNote, sailingHeading, xmlEscape};
+if (typeof module !== "undefined") module.exports = {finalPaymentSentence, otherPolicies, policySection, buildDocx, documentBody, otherOptionsSection, zipFiles, crc32, roomsOfType, roomTotal, gratuityNote, sailingHeading, xmlEscape};
