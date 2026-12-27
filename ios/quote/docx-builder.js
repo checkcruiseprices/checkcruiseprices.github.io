@@ -29,6 +29,7 @@ function roomCell(text, width, o = {}) {
 // Balcony on other ships: same rule as Interior, using the basic Ocean View Balcony room.
 // Oceanview and Suite: every kind the page shows, GTY and cheapest first.
 function roomsOfType(reading, cabin) {
+  if (reading.rates.every(r => r.lead)) return reading.rates.filter(r => r.cabin === cabin);      // the other lines' searches: one lowest price per room type
   const all = reading.rates.filter(r => r.cabin === cabin && !r.connecting && !/connect/i.test(r.name)).sort((a, b) => a.total - b.total);
   const picks = list => [...new Set(list.filter(Boolean))];
   if (cabin === "INTERIOR") {
@@ -51,7 +52,7 @@ function roomsOfType(reading, cabin) {
 
 function roomTotal(reading, rate, opts) {
   const guests = reading.adults + reading.children;
-  return rate.total + (opts.gratuities && reading.nights ? gratuityFor(rate, reading.nights, guests) : 0);
+  return rate.total + (opts.gratuities && reading.nights ? gratuityFor(rate, reading.nights, guests, reading) : 0);
 }
 
 function roomTable(reading, opts) {
@@ -65,7 +66,7 @@ function roomTable(reading, opts) {
     const list = roomsOfType(reading, cabin);
     if (!list.length) rows += row(roomCell("Not available", total, {span: 3}));
     for (const r of list) {
-      rows += row(roomCell(`${r.name} (${r.code})`, ROOM_COLUMNS[0]) + roomCell(r.gty ? "GTY" : "Select your room", ROOM_COLUMNS[1], {size: 18}) +
+      rows += row(roomCell(r.lead ? r.label || label : `${r.name} (${r.code})`, ROOM_COLUMNS[0]) + roomCell(r.lead ? "Lowest price" : r.gty ? "GTY" : "Select your room", ROOM_COLUMNS[1], {size: 18}) +
         roomCell(cents(roomTotal(reading, r, opts)), ROOM_COLUMNS[2], {right: true}));
     }
   }
@@ -136,6 +137,14 @@ function policySection(readings, allNrd) {
     para(`Royal Caribbean policy as of ${POLICY_CHECKED}.`, {size: 14, before: 30});
 }
 
+// The other lines' own rules aren't written out here, so the document doesn't quote any
+function otherPolicies(lines, alone) {
+  if (!lines.length) return "";
+  const names = lines.map(l => GRATUITY[l].name).join(" and ");
+  return para(`For ${names}, deposit, final payment, change and cancellation terms are the cruise line's own and will be provided on request.` +
+    (alone ? " Ships Afloat Travel does not charge fees for any reason." : ""), {size: 16, before: 140, after: 30});
+}
+
 // How much gratuities change each room, stated once at the top. It depends on guests and nights, and suites pay a higher rate.
 function gratuityNote(readings, opts) {
   const standard = {cabin: "INTERIOR"}, suite = {cabin: "DELUXE"};
@@ -190,15 +199,15 @@ function otherOptionsSection(rows, links) {
 function documentBody(readings, opts, title, today = new Date(), links = []) {
   const sailings = new Map();
   for (const r of sortReadings(readings)) {
-    const key = r.shipCode + r.sailDate;
+    const key = r.shipCode + r.sailDate + (r.line ? r.packageCode : "");
     if (!sailings.has(key)) sailings.set(key, []);
     sailings.get(key).push(r);
   }
-  const nrd = [], blocks = [];
+  const nrd = [], blocks = [], royal = readings.filter(r => !r.line), others = [...new Set(readings.map(r => r.line).filter(Boolean))];
   for (const group of sailings.values()) {
     const first = group[0];
     for (const r of group) for (const [label, cabin] of DOC_TYPES) {
-      if (opts.rooms.includes(label)) roomsOfType(r, cabin).forEach(x => nrd.push(x.nrd));
+      if (opts.rooms.includes(label)) roomsOfType(r, cabin).forEach(x => x.lead || nrd.push(x.nrd));
     }
     let block = headingWithLink(first, opts, links);
     const oneParty = group.length === 1 ? `Priced for ${partyLabel(first.adults, first.children)}` : "";
@@ -217,14 +226,16 @@ function documentBody(readings, opts, title, today = new Date(), links = []) {
   }
   const notes = [opts.gratuities
     ? "Prices are the total for the whole room and include taxes, fees and gratuities."
-    : "Prices are the total for the whole room and include taxes and fees. Gratuities are not included.", gratuityNote(readings, opts), "Insurance is not included.",
-    "GTY means Royal Caribbean assigns your room. Select your room lets you choose your own."];
+    : "Prices are the total for the whole room and include taxes and fees. Gratuities are not included.", (others.length && royal.length ? "Royal Caribbean: " : "") + gratuityNote(royal, opts),
+    ...others.map(l => gratuityText(l).replace(":", " gratuities:")), "Insurance is not included.",
+    royal.length ? "GTY means Royal Caribbean assigns your room. Select your room lets you choose your own." : ""];
   if (nrd.length && nrd.every(Boolean)) notes.push("Rates are non-refundable deposit rates.");
   else if (nrd.some(Boolean)) notes.push("Some rates are non-refundable deposit rates. Ask for details.");
   notes.push(`Prices as of ${niceDate(today.toLocaleDateString("en-CA"))} and can change until booked.`);
   return para(title, {bold: true, center: true, after: 40, size: 26}) + para("Room Prices:", {bold: true, keepNext: true, size: 20}) +
     notes.filter(Boolean).map(n => para(n, {bullet: true, size: 19})).join("") + blocks.join("") +
-    otherOptionsSection(opts.others, links) + policySection(readings, nrd.length > 0 && nrd.every(Boolean));
+    otherOptionsSection(opts.others, links) +
+    (royal.length ? policySection(royal, nrd.length > 0 && nrd.every(Boolean)) : "") + otherPolicies(others, !royal.length);
 }
 
 // --- Minimal .zip writer (stored, not compressed); Word reads these fine. ---
@@ -252,7 +263,7 @@ function zipFiles(files) {
 }
 
 // template is the parsed docx-template.json: {wrap, files: {path: base64}}. Content types first, as Word writes it.
-function buildDocx(template, readings, opts, title, today) {
+function docxFiles(template, readings, opts, title, today) {
   const enc = new TextEncoder(), wrap = template.wrap;
   const files = Object.entries(template.files).map(([n, b64]) => [n, Uint8Array.from(atob(b64), c => c.charCodeAt(0))]);
   const links = [];
@@ -261,7 +272,8 @@ function buildDocx(template, readings, opts, title, today) {
   const extra = links.map((url, i) => `<Relationship Id="rIdSailing${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="${xmlEscape(url)}" TargetMode="External"/>`).join("");
   rels[1] = enc.encode(new TextDecoder().decode(rels[1]).replace("</Relationships>", extra + "</Relationships>"));
   files.sort((a, b) => (a[0] === "[Content_Types].xml" ? -1 : b[0] === "[Content_Types].xml" ? 1 : 0));
-  return zipFiles(files);
+  return files;
 }
+const buildDocx = (...args) => zipFiles(docxFiles(...args));
 
 if (typeof module !== "undefined") module.exports = {finalPaymentSentence, policySection, buildDocx, documentBody, otherOptionsSection, zipFiles, crc32, roomsOfType, roomTotal, gratuityNote, sailingHeading, xmlEscape};

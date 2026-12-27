@@ -18,7 +18,7 @@
   HTMLAnchorElement.prototype.click = function () {
     if (!this.download || !made) return click.call(this);
     const reader = new FileReader(), name = this.download;
-    reader.onload = () => ask({op: "shareFile", name, data: String(reader.result).split(",")[1]}).catch(e => { document.getElementById("err").textContent = e.message; });
+    reader.onload = () => ask({op: "shareFile", name, data: String(reader.result).split(",")[1]}).catch(e => { document.getElementById(document.body.classList.contains("previewing") ? "previewNote" : "err").textContent = e.message; });
     reader.readAsDataURL(made);
     made = null;
   };

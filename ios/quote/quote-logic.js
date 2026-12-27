@@ -93,6 +93,14 @@ function gratuityFor(rate, nights, guests, reading) {
   return Math.round(day * nights * guests * tax * 100) / 100;
 }
 
+// "Princess: $18 per guest per day, Mini-Suite $19, suites $20."
+function gratuityText(line) {
+  const g = GRATUITY[line], d = v => Number.isInteger(v) ? `$${v}` : money2(v);
+  if (g.none) return `${g.name}: none to add.`;
+  const own = Object.entries(g.rooms || {}).filter(([, v]) => v !== g.standard).map(([n, v]) => `${n} ${d(v)}`);
+  return `${g.name}: ${d(g.standard)} per guest per day, ${[...own, `suites ${d(g.suite)}`].join(", ")}.`;
+}
+
 function sortReadings(readings) {
   return [...readings].sort((a, b) => a.sailDate.localeCompare(b.sailDate) || a.shipCode.localeCompare(b.shipCode) || (a.nights || 0) - (b.nights || 0) ||
     a.adults + a.children - b.adults - b.children || a.children - b.children);

@@ -113,13 +113,7 @@ function pageLink(url, text) {
 function renderGratuities() {
   const said = $("lines").value.toLowerCase(), asked = Object.keys(GRATUITY).filter(l => LINES[l] && LINES[l].re.test(said));
   const quoted = [...new Set(state.readings.map(r => r.line || "RCCL"))].filter(l => GRATUITY[l]), lines = quoted.length ? quoted : asked.length ? asked : ["RCCL"];
-  const d = v => Number.isInteger(v) ? `$${v}` : money2(v);
-  $("gratuityNote").textContent = lines.map(l => {
-    const g = GRATUITY[l];
-    if (g.none) return `${g.name}: none to add.`;
-    const own = Object.entries(g.rooms || {}).filter(([, v]) => v !== g.standard).map(([n, v]) => `${n} ${d(v)}`);
-    return `${g.name}: ${d(g.standard)} per guest per day, ${[...own, `suites ${d(g.suite)}`].join(", ")}.`;
-  }).join(" ");
+  $("gratuityNote").textContent = lines.map(gratuityText).join(" ");
 }
 
 function renderQuote() {
@@ -579,28 +573,42 @@ $("newQuote").addEventListener("click", () => {
 });
 $("makeDoc").addEventListener("click", async () => {
   if (!state.readings.length) { $("status").textContent = "Price a sailing first."; return; }
-  // The document's policy and cancellation text is Royal Caribbean's, so other lines' sailings stay in the copied text only.
-  const docReadings = state.readings.filter(r => !r.line);
-  const leftOut = state.readings.length - docReadings.length ? " Other lines' prices aren't in the document (it has Royal Caribbean's policies); use Copy for those." : "";
-  if (!docReadings.length) { $("status").textContent = "The document covers Royal Caribbean only. Use Copy for other lines."; return; }
   const title = $("docTitle").value.trim() || "Cruise Quote";
   $("status").textContent = "Making the document...";
   try {
     const template = await (await fetch(chrome.runtime.getURL("docx-template.json"))).json();
-    const bytes = buildDocx(template, docReadings, {...state.prefs, paths: state.sailingPaths, others: state.prefs.includeOthers !== false && state.otherOptions ? state.otherOptions.rows : []}, title);
-    const url = URL.createObjectURL(new Blob([bytes], {type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document"}));
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = title.replace(/[\\/:*?"<>|]/g, "-") + ".docx";
-    document.body.append(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 30000);
-    $("status").textContent = `Saved ${a.download} to your Downloads folder.${leftOut}`;
+    const files = docxFiles(template, state.readings, {...state.prefs, paths: state.sailingPaths, others: state.prefs.includeOthers !== false && state.otherOptions ? state.otherOptions.rows : []}, title);
+    $("status").textContent = "";
+    openPreview(files, title.replace(/[\\/:*?"<>|]/g, "-") + ".docx");
   } catch (e) {
     $("status").textContent = "";
     showError(e);
   }
+});
+let previewed = null, cameFrom = 0;
+function openPreview(files, name) {
+  const pages = docxPages(files);
+  previewed = {files, name};
+  cameFrom = window.scrollY;
+  $("previewNote").textContent = `${plural(pages.length, "page")}. Tap the page to zoom in or out.`;
+  $("preview").hidden = false;
+  document.body.classList.add("previewing");
+  showPages($("pages"), pages);
+  window.scrollTo(0, 0);
+}
+$("previewBack").addEventListener("click", () => {
+  document.body.classList.remove("previewing");
+  $("preview").hidden = true;
+  $("pages").textContent = "";
+  previewed = null;
+  window.scrollTo(0, cameFrom);
+});
+// phone.js turns this download into the iPhone's share sheet, with Save to Files and Mail
+$("previewSend").addEventListener("click", () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([zipFiles(previewed.files)], {type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document"}));
+  a.download = previewed.name;
+  a.click();
 });
 $("copy").addEventListener("click", async () => {
   const {client} = currentQuote();
