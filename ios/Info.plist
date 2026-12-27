@@ -13,6 +13,9 @@
 	</dict></array>
 	<key>LSApplicationQueriesSchemes</key>
 	<array><string>googlegmail</string></array>
+	<!-- Built with the iOS 26 SDK for its on-device model; the look stays the same -->
+	<key>UIDesignRequiresCompatibility</key>
+	<true/>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 </dict>

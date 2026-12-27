@@ -237,6 +237,7 @@ final class QuoteBrowser: NSObject, ObservableObject {
         case "search": return try await carnivalSearch(m["id"] as? Int ?? 0, m["url"] as? String ?? "")
         case "fetch": return try await fetch(m)
         case "template": return try await template()
+        case "think": return try await OnDeviceAI.answer(m)
         case "copy": UIPasteboard.general.string = m["text"] as? String
         case "shareText": share(m["text"] as? String ?? "")
         case "shareFile":

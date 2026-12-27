@@ -155,6 +155,39 @@ function clearResults() {
 // Fills the form from the message as it's typed. A field changes only when the message says something new about it, so what you
 // set by hand stays.
 let lastRead = {};
+function onMessage() {
+  applyMessage();
+  clearTimeout(aiTimer);
+  $("aiNote").textContent = "";
+  aiJob = null;
+  const text = $("message").value.trim();
+  if (text.length >= 15) aiTimer = setTimeout(() => { aiJob = fillWithAI(text); }, 900);
+}
+// What the rules left empty, from the model on the phone. It never replaces what the rules read or you typed.
+let aiTimer = 0, aiJob = null;
+async function fillWithAI(text) {
+  const {found, unavailable} = await askAI(text);
+  if ($("message").value.trim() !== text) return;
+  if (unavailable) {
+    $("aiNote").textContent = {off: "Turn on Apple Intelligence in Settings to have AI read these too.", loading: "Apple Intelligence is still getting ready, so only the app's own rules read this."}[unavailable] || "";
+    return;
+  }
+  if (!found) return;
+  const m = readMessage(text), filled = [], put = (id, value) => { $(id).value = value; };
+  if (found.lines && !$("lines").value && !$("ships").value) { put("lines", found.lines.join(", ")); filled.push(...found.lines); }
+  if (found.ports && !$("ports").value && !m.stops.some(s => found.ports.includes(s))) { put("ports", found.ports.join(", ")); filled.push("from " + found.ports.join(" or ")); }
+  if (found.region && !region) { region = found.region; filled.push(found.region); }
+  if (found.start && !$("start").value) { put("start", found.start); put("end", found.end); filled.push(windowText(found.start, found.end)); }
+  if (found.nights && !$("nights").value) { put("nights", found.nights); filled.push(`${found.nights.replace("-", " to ")} nights`); }
+  if (found.cabins && !m.partyStated && $("cabins").value === "2" && found.cabins !== "2") { put("cabins", found.cabins); filled.push(partyLabel(...parseCabins(found.cabins).cabins[0])); }
+  if (found.budget && !$("budget").value) { put("budget", `${found.budget.max} per ${found.budget.each ? "person" : "room"}`); filled.push(`under ${budgetText(found.budget)}`); }
+  if (found.rooms && !m.rooms.length && String(found.rooms) !== String(state.prefs.rooms)) { save({prefs: {...state.prefs, rooms: ROOMS.filter(r => found.rooms.includes(r))}}); filled.push(found.rooms.join(", ")); }
+  if (!filled.length) return;
+  for (const t of filled) { const s = document.createElement("span"); s.textContent = t[0].toUpperCase() + t.slice(1); s.className = "guess"; $("heard").append(s); }
+  if ($("start").value) $("readNote").textContent = $("readNote").textContent.replace("No date yet. A month is enough.", "").trim();
+  $("aiNote").textContent = `Apple's AI on this device added: ${filled.join("; ")}. Check it before you price.`;
+  renderSailings();
+}
 function applyMessage() {
   const text = $("message").value.trim(), m = readMessage(text);
   const priced = m.lines.filter(l => LINES[l].feed), others = m.lines.filter(l => !LINES[l].feed);
@@ -564,7 +597,7 @@ function readForm() {
   return {start: start < today ? today : start, end, nights, ports, codes, lines: lines.length ? lines : FEEDS, region, budget: budget && {...budget, tips}, skipped, cabins: parsed.cabins.filter(([a, c], i, all) => all.findIndex(x => x[0] === a && x[1] === c) === i), military: $("military").checked};
 }
 
-$("message").addEventListener("input", applyMessage);
+$("message").addEventListener("input", onMessage);
 // Pasting a new client message starts a new quote.
 $("message").addEventListener("paste", () => { if (state.readings.length || state.otherOptions) clearResults(); });
 $("cabins").addEventListener("input", () => {
@@ -572,7 +605,11 @@ $("cabins").addEventListener("input", () => {
   $("err").textContent = p.error || "";
   renderSailings();
 });
-$("getQuotes").addEventListener("click", () => { $("progress").textContent = "Starting..."; getQuotes(); });
+$("getQuotes").addEventListener("click", async () => {
+  $("progress").textContent = "Starting...";
+  if (aiJob) await Promise.race([aiJob, sleep(5000)]);        // the model may still be reading
+  getQuotes();
+});
 $("stop").addEventListener("click", () => { stopRequested = true; });
 $("priceAll").addEventListener("click", () => {
   const jobs = pendingJobs;
@@ -586,6 +623,9 @@ $("newQuote").addEventListener("click", () => {
   for (const id of ["message", "lines", "ships", "ports", "nights", "start", "end", "budget"]) $(id).value = "";
   lastRead = {};
   region = "";
+  clearTimeout(aiTimer);
+  aiJob = null;
+  $("aiNote").textContent = "";
   $("heard").textContent = "";
   $("docTitle").value = "Cruise Quote";
   $("progress").textContent = "";
