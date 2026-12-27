@@ -149,6 +149,7 @@ struct CruiseRow: View {
                 Text(c.title).font(.headline)
                 Text("\(c.label.isEmpty ? "" : c.ship + ", ")\(Day.long(c.sail))").font(.subheadline).foregroundStyle(.secondary)
                 Text([c.roomText, c.who].filter { !$0.isEmpty }.joined(separator: " · ")).font(.subheadline).foregroundStyle(.secondary)
+                if !c.resnum.isEmpty { Text("Reservation \(c.resnum)").font(.subheadline.monospacedDigit()).foregroundStyle(.secondary) }
                 if let due = finalPayment { Text(due).font(.footnote.weight(.medium)).foregroundStyle(Color.watch) }
             }
             Spacer(minLength: 0)
