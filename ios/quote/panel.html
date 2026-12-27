@@ -55,19 +55,20 @@ body.previewing>*:not(#preview){display:none!important}
 @font-face{font-family:DocAlt;src:local("Helvetica Neue Bold"),local("HelveticaNeue-Bold");font-weight:700;size-adjust:90%}
 </style></head><body>
 <h2>Client message</h2>
-<div class="card"><textarea id="message" rows="4" placeholder="Paste it, or type what they want: 7 nights from Miami in March 2027, 2 adults and 2 kids, balcony" aria-label="Client message"></textarea></div>
+<div class="card"><textarea id="message" rows="4" placeholder="Paste it, or type what they want: 7 nights from Miami in March 2027, 2 adults and 2 kids, balcony, under $6,000 total" aria-label="Client message"></textarea></div>
 <div id="heard" class="heard" role="status"></div>
 <div id="readNote" class="note warn"></div>
 
 <h2>Trip</h2>
 <div class="card">
-  <label class="field"><span>Line</span><input type="text" id="lines" placeholder="Royal Caribbean first" autocorrect="off"></label>
+  <label class="field"><span>Line</span><input type="text" id="lines" placeholder="Every line" autocorrect="off"></label>
   <label class="field"><span>Ships</span><input type="text" id="ships" placeholder="Any ship" autocorrect="off"></label>
   <label class="field"><span>Earliest</span><input type="date" id="start"></label>
   <label class="field"><span>Latest</span><input type="date" id="end"></label>
   <label class="field"><span>Ports</span><input type="text" id="ports" placeholder="Any port" autocorrect="off"></label>
   <label class="field"><span>Nights</span><input type="text" id="nights" placeholder="Any, or 2-4" inputmode="numbers-and-punctuation"></label>
   <label class="field"><span>Cabins</span><input type="text" id="cabins" value="2" inputmode="numbers-and-punctuation"></label>
+  <label class="field"><span>Max price</span><input type="text" id="budget" placeholder="Any, or 5000 per room" autocorrect="off"></label>
   <label class="check">Military rate (Carnival)<input type="checkbox" id="military"></label>
 </div>
 <div class="note muted">2 means 2 adults. 2+1 means 2 adults and 1 child, 12 or under. Count kids 13 and up as adults.</div>

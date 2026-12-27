@@ -159,18 +159,23 @@ function applyMessage() {
   const text = $("message").value.trim(), m = readMessage(text);
   const priced = m.lines.filter(l => LINES[l].feed), others = m.lines.filter(l => !LINES[l].feed);
   const now = {lines: m.anyLine ? "Any" : m.lines.map(l => LINES[l].name).join(", "), ships: m.ships.map(s => s.name.replace(" of the Seas", "")).join(", "), start: m.start, end: m.end,
-    ports: m.ports.join(", "), nights: m.nights, cabins: m.cabins || "2", military: m.military, rooms: ROOMS.filter(r => m.rooms.includes(r))};
-  for (const id of ["lines", "ships", "start", "end", "ports", "nights", "cabins"]) if (now[id] !== (lastRead[id] ?? (id === "cabins" ? "2" : ""))) $(id).value = now[id];
+    ports: m.ports.join(", "), nights: m.nights, cabins: m.cabins || "2", military: m.military, budget: m.budget ? `${m.budget.max} per ${m.budget.each ? "person" : "room"}` : "",
+    // A price limit on its own is about the cheapest room, whatever type that is
+    rooms: ROOMS.filter(r => m.rooms.includes(r) || m.budget && !m.rooms.length)};
+  for (const id of ["lines", "ships", "start", "end", "ports", "nights", "cabins", "budget"]) if (now[id] !== (lastRead[id] ?? (id === "cabins" ? "2" : ""))) $(id).value = now[id];
   if (now.military !== !!lastRead.military) $("military").checked = now.military;
-  if (now.rooms.length && String(now.rooms) !== String(lastRead.rooms || "")) save({prefs: {...state.prefs, rooms: now.rooms}});
+  now.tips = !!(m.budget && m.budget.tips);
+  const roomsChanged = now.rooms.length && String(now.rooms) !== String(lastRead.rooms || ""), tipsChanged = now.tips && !lastRead.tips;
+  if (roomsChanged || tipsChanged) save({prefs: {...state.prefs, ...(roomsChanged && {rooms: now.rooms}), ...(tipsChanged && {gratuities: true})}});
   lastRead = now;
   region = m.region;
+  tips = now.tips;
   const said = [], add = (t, guess) => said.push([t, guess]);
   $("heard").textContent = "";
   $("readNote").textContent = "";
   $("err").textContent = "";
   if (!text) { renderSailings(); return; }
-  if (m.anyLine) add("Any cruise line");
+  if (m.anyLine || !m.lines.length && !m.theirs.length && (m.start || m.ports.length)) add("Every cruise line", !m.anyLine);
   m.lines.forEach(l => add(LINES[l].name));
   [...m.ships, ...m.theirs].forEach(s => add(s.name));
   if (!m.ships.length && !m.theirs.length && (m.noShip || m.start || m.ports.length)) add("Any ship", !m.noShip);
@@ -180,12 +185,15 @@ function applyMessage() {
   if (m.nights) add(m.nights.endsWith("-30") ? `${parseInt(m.nights)}+ nights` : m.nights === "1" ? "1 night" : `${m.nights.replace("-", " to ")} nights`);
   if (m.partyStated) for (const [a, c] of (parseCabins(m.cabins).cabins || []).slice(0, 6)) add(partyLabel(a, c));
   else add("2 adults (not said)", true);
-  now.rooms.forEach(x => add(x));
+  if (m.budget) add(`Under ${budgetText(m.budget)}, taxes${tips ? " and gratuities" : ""} included`);
+  if (m.budget && !m.rooms.length) add("Cheapest room, any type");
+  else now.rooms.forEach(x => add(x));
   if (m.military) add("Military");
   for (const [t, guess] of said) { const s = document.createElement("span"); s.textContent = t; if (guess) s.className = "guess"; $("heard").append(s); }
   const notes = [];
   if (m.partyNote) notes.push(m.partyNote);
   if (others.length) notes.push(`The app can't price ${others.map(l => LINES[l].name).join(" or ")} yet.${LINES[others[0]].name === "Viking" ? " Its public prices haven't been working, in the price tracker either." : ""} Browse opens cruise lines' own sites.`);
+  if (m.budget && !m.budget.each && m.cabins.includes(",")) notes.push(`${money0(m.budget.max)} is checked for each cabin, not all of them together.`);
   if (m.stops.length) notes.push(`They want to stop in ${m.stops.join(" and ")}. Check that against each sailing's ports.`);
   if (!m.start && (m.ports.length || m.ships.length || priced.length)) notes.push(m.year ? `Which month in ${m.year}?` : "No date yet. A month is enough.");
   $("readNote").textContent = notes.join(" ");
@@ -199,7 +207,7 @@ const SPACING = window.__cqSpacing ?? 4000;   // between page opens
 const BACKGROUND_WAIT = window.__cqWait ?? 12000, FRONT_WAIT = window.__cqFrontWait ?? 10000;
 const MAX_PAGES = 12, MAX_SEARCHES = 10;
 const AUTO_ADD = 6, AUTO_PAGES = 4, MAX_OFFERS = 120;      // no ship named: more sailings than this and you pick which ones go in the quote
-let running = false, region = "";
+let running = false, region = "", tips = false;      // tips: the price limit includes gratuities
 let stopRequested = false, pendingJobs = null;
 
 class SiteRefused extends Error {}
@@ -391,7 +399,7 @@ async function priceCarnival(codes, form, notes) {
   let found = [];
   for (const code of codes) {
     for (const n of counts) {
-      if (stopRequested) return;
+      if (stopRequested) return found;
       $("progress").textContent = `Looking up ${shipName(code)}, ${plural(n, "guest")}...`;
       for (let page = 1; page <= 5; page++) {
         const json = await carnivalSearch(carnivalSearchUrl(code, n, page, form.military), shipName(code));
@@ -404,9 +412,8 @@ async function priceCarnival(codes, form, notes) {
     }
     if (!found.some(r => r.shipCode === code)) notes.push(`${shipName(code)}: no sailing from ${niceDate(form.start)} to ${niceDate(form.end)} that fits.`);
   }
-  const {readings = []} = await chrome.storage.local.get("readings");
-  await save({readings: [...readings, ...found]});
   if (carnivalTab) { closeTab(carnivalTab); carnivalTab = null; }
+  return found;
 }
 
 // Carnival without a ship: every sailing in the window
@@ -440,14 +447,15 @@ function getQuotes() {
   return guarded(async notes => {
     await clearResults();
     const of = l => form.codes.filter(c => lineOf(c) === l);
-    const found = [];
+    const waiting = new Set();
+    let found = [];
     // A search that fails on one line never costs the others
     const look = async line => {
       const codes = of(line);
-      $("progress").textContent = `Looking for ${LINE_NAME(line)} sailings...`;
+      waiting.add(line);
+      $("progress").textContent = `Looking for ${[...waiting].map(LINE_NAME).join(", ")} sailings...`;
       try {
         let list;
-        if (line === "CARNIVAL" && codes.length) return void await priceCarnival(codes, form, notes);
         if (line === "RCCL") {
           let links = [];
           if (codes.length) for (const c of codes) {
@@ -457,30 +465,46 @@ function getQuotes() {
             if (!l.length) notes.push(`${shipName(c)}: no sailing in ${windowText(form.start, form.end)} that fits.`);
             links.push(...l);
           } else links = byRegion(await rcSailings(form, "", form.cabins[0]), region);
-          list = links.map(link => ({link}));
-        } else list = toOffers(line === "CARNIVAL" ? byRegion(await carnivalAny(form), region) : await FINDERS[line](form, codes, notes));
+          list = links.map(link => ({link, party: form.cabins[0]}));
+        } else list = toOffers(line === "CARNIVAL" && codes.length ? await priceCarnival(codes, form, notes) : line === "CARNIVAL" ? byRegion(await carnivalAny(form), region) : await FINDERS[line](form, codes, notes));
         found.push(...list);
         return list.length;
       } catch (e) {
         if (e instanceof SiteRefused) throw e;
         notes.push(`${LINE_NAME(line)}: couldn't look up sailings (${e.message}).`);
         return -1;
+      } finally {
+        waiting.delete(line);
+        if (waiting.size) $("progress").textContent = `Looking for ${[...waiting].map(LINE_NAME).join(", ")} sailings...`;
       }
     };
-    const none = [];
-    for (const l of form.lines) if (!stopRequested && await look(l) === 0) none.push(l);
-    // Nobody named a line and Royal Caribbean has nothing that fits: see whether the others do
-    if (!form.named && none.length === form.lines.length) for (const l of FEEDS.filter(x => x !== "RCCL")) if (!stopRequested && await look(l) === 0) none.push(l);
-    const missing = none.filter(l => l !== "RCCL" || !form.codes.length);
+    const counts = await Promise.all(form.lines.map(look)), none = form.lines.filter((l, i) => counts[i] === 0);
+    const missing = none.filter(l => !form.codes.length || l !== "RCCL" && l !== "CARNIVAL");
     if (missing.length) notes.push(`${missing.map(LINE_NAME).join(", ")}: nothing${form.ports.length ? ` from ${form.ports.join(" or ")}` : ""} in ${windowText(form.start, form.end)} that fits.`);
     if (form.skipped.length) notes.push(`The app can't price ${form.skipped.map(LINE_NAME).join(" or ")} yet.`);
+
+    if (stopRequested) return;
+    const rooms = form.budget && !state.prefs.rooms.length ? ROOMS : state.prefs.rooms, cost = o => cheapestOf(o, rooms);
+    if (form.budget && found.length) {
+      const limit = budgetText(form.budget) + (form.budget.tips ? ", gratuities included" : ""), fit = found.filter(o => withinBudget(o, form.budget, rooms)), priced = found.filter(o => Number.isFinite(cost(o)));
+      if (!fit.length) {
+        notes.push(priced.length ? `Nothing is under ${limit}. The cheapest ${priced.length === 1 ? "one is" : "ones are"} listed below.` : "None of the sailings that fit shows a price today.");
+        await save({offers: priced.sort((a, b) => cost(a) - cost(b)).slice(0, 6)});
+        return;
+      }
+      if (fit.length < found.length) notes.push(`${plural(fit.length, "sailing")} under ${limit}. ${plural(found.length - fit.length, "other")} left out: over the limit, or no price today.`);
+      found = fit;
+    }
+    // Too many to list: keep the cheapest
+    const total = found.length;
+    if (total > MAX_OFFERS) found = found.sort((a, b) => cost(a) - cost(b)).slice(0, MAX_OFFERS);
 
     // A handful goes straight in the quote. More than that, and you pick. A Royal Caribbean price needs a room page opened for each cabin.
     const day = o => (o.link || o.readings[0]).sailDate, pages = found.filter(o => o.link).length * form.cabins.length, few = found.length <= AUTO_ADD || form.codes.length && found.length <= MAX_PAGES;
     found.sort((a, b) => day(a).localeCompare(day(b)));
     if (!few || pages > (form.codes.length ? MAX_PAGES : AUTO_PAGES)) {
-      await save({offers: found.slice(0, MAX_OFFERS)});
-      if (found.length > MAX_OFFERS) notes.push(`${found.length} sailings fit. Showing the first ${MAX_OFFERS}: add a port, shorter dates or nights to narrow it.`);
+      await save({offers: form.budget ? found.sort((a, b) => cost(a) - cost(b)) : found});
+      if (total > MAX_OFFERS) notes.push(`${total} sailings fit. Showing the ${MAX_OFFERS} cheapest: add a port, shorter dates or nights to narrow it.`);
       return;
     }
     const priced = found.filter(o => o.readings), open = priced.filter(o => form.codes.length || offerPrices(o)), {readings = []} = await chrome.storage.local.get("readings");
@@ -521,7 +545,7 @@ function readForm() {
   const ports = $("ports").value.split(",").map(s => s.trim()).filter(Boolean);
   const said = $("lines").value.toLowerCase(), any = /\b(any|all)\b/.test(said);
   const asked = any ? FEEDS : Object.keys(LINES).filter(l => LINES[l].re.test(said));
-  if (said.trim() && !asked.length) return {error: `"${$("lines").value.trim()}" isn't a cruise line I know. Leave Line empty for Royal Caribbean.`};
+  if (said.trim() && !asked.length) return {error: `"${$("lines").value.trim()}" isn't a cruise line I know. Leave Line empty to search them all.`};
   const codes = [];
   for (const n of names) {
     const code = anyShipCode(n, asked);
@@ -531,11 +555,13 @@ function readForm() {
   const fromShips = [...new Set(codes.map(lineOf))];
   const lines = [...new Set([...fromShips, ...asked.filter(l => LINES[l].feed && !(fromShips.length && any))])], skipped = asked.filter(l => !LINES[l].feed);
   if (!lines.length && skipped.length) return {error: `The app can't price ${skipped.map(LINE_NAME).join(" or ")} yet. It prices ${feedNames()}.`};
+  const budget = parseBudget($("budget").value);
+  if (budget && budget.error) return {error: budget.error};
   if (!start) return {error: "Add a month or a date, like March 2027."};
   const today = new Date().toLocaleDateString("en-CA");
   if (end < today) return {error: "Those dates have passed."};
   if (end < start) return {error: "Latest is before Earliest."};
-  return {start: start < today ? today : start, end, nights, ports, codes, lines: lines.length ? lines : ["RCCL"], region, named: !!asked.length || !!codes.length, skipped, cabins: parsed.cabins.filter(([a, c], i, all) => all.findIndex(x => x[0] === a && x[1] === c) === i), military: $("military").checked};
+  return {start: start < today ? today : start, end, nights, ports, codes, lines: lines.length ? lines : FEEDS, region, budget: budget && {...budget, tips}, skipped, cabins: parsed.cabins.filter(([a, c], i, all) => all.findIndex(x => x[0] === a && x[1] === c) === i), military: $("military").checked};
 }
 
 $("message").addEventListener("input", applyMessage);
@@ -557,7 +583,7 @@ $("cabins").addEventListener("blur", () => { if (!$("cabins").value.trim()) { $(
 $("includeOthers").addEventListener("change", e => save({prefs: {...state.prefs, includeOthers: e.target.checked}}));
 $("gratuities").addEventListener("change", e => save({prefs: {...state.prefs, gratuities: e.target.checked}}));
 $("newQuote").addEventListener("click", () => {
-  for (const id of ["message", "lines", "ships", "ports", "nights", "start", "end"]) $(id).value = "";
+  for (const id of ["message", "lines", "ships", "ports", "nights", "start", "end", "budget"]) $(id).value = "";
   lastRead = {};
   region = "";
   $("heard").textContent = "";
