@@ -197,6 +197,16 @@ extension Cruise {
     var discounts: [String] {
         (rates ?? []).compactMap { r in Discount.names.first { $0.id == r }?.name } + (state.flatMap { $0.isEmpty ? nil : ["\($0) resident"] } ?? [])
     }
+
+    // The list says the same things in the same words for every cruise line; the cruise's own page keeps the line's words.
+    var listName: String { !guest.isEmpty ? guest : !label.isEmpty ? label : mine ? (isWatching ? "Fare watch" : "No guest name") : email }
+    var listNumber: String { resnum.isEmpty ? line : "\(line) #\(resnum)" }
+    var listRoom: String {
+        let same = ["Inside": "Interior", "Veranda": "Balcony", "Verandah": "Balcony", "Mini-Suite / Club Balcony": "Mini-Suite"]
+        let type = cabin == "Balcony" && priceType == "Neighborhood Balcony" ? priceType : same[cabin] ?? cabin
+        return category.isEmpty ? type : "\(type) (\(category))"
+    }
+
     var who: String { guest.isEmpty ? (mine ? "" : email) : guest }
 
     var party: String {

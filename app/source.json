@@ -17,6 +17,15 @@
       "category": "travel",
       "versions": [
         {
+          "version": "1.14",
+          "buildVersion": "15",
+          "date": "2026-12-26",
+          "localizedDescription": "Every booking on the Cruises page now shows the same information in the same order, with the guest's name and reservation number.",
+          "downloadURL": "https://checkcruiseprices.github.io/app/CruisePrices-1.14.ipa",
+          "size": 864517,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "1.13",
           "buildVersion": "14",
           "date": "2026-12-26",
