@@ -62,6 +62,7 @@ jobs:
       - name: Screenshots (simulator, made-up data)
         timeout-minutes: 34
         run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
           DEV=$(xcrun simctl list devices available | grep -E '^ +iPhone [0-9]+ Pro \(' | tail -1 | grep -oE '[0-9A-F-]{36}')
           xcrun simctl boot "$DEV" &
           xcodebuild -project CruisePrices.xcodeproj -scheme CruisePrices -configuration Debug -sdk iphonesimulator ONLY_ACTIVE_ARCH=YES \
