@@ -28,7 +28,8 @@ enum Demo {
             ["type": $0[0], "name": $0[1], "code": $0[2], "total": Double($0[3])!, "own": $0[4], "assigned": ["ZI", "YO", "XB"].contains($0[2])] }
     }
 
-    static let cruises: [Cruise] = {
+    static let cruises = try! API.decode(API.CruiseList.self, list).cruises
+    static let list: Data = {
         let list: [[String: Any]] = [
             cruise(100001, ["guest": "Sam Rivera", "price": 2388.5, "low": 2388.5, "paid": 2640, "paid_first": 2700, "reprices": 1,
                             "category": "XB", "price_type": "Ocean View Balcony", "rates": ["senior"], "state": "North Carolina", "others": ["Interior": 1702.1, "Ocean View": 2110.4, "Ocean View Balcony": 2388.5, "Suite": 4120],
@@ -59,8 +60,7 @@ enum Demo {
                                             "Ocean View Balcony|Balcony|XB|2859.2|", "Ocean View Balcony|Ocean View Balcony|3D|3164.2|category", "Suite|Junior Suite|J4|6420.3|"]),
                             "rooms_day": day(-1), "rooms_nonrefundable": false]),
             cruise(100007, ["stopped": true, "ship": "Explorer of the Seas"])]
-        let data = try! JSONSerialization.data(withJSONObject: ["cruises": list])
-        return try! API.decode(API.CruiseList.self, data).cruises
+        return try! JSONSerialization.data(withJSONObject: ["cruises": list])
     }()
 
     static let questions = QuestionList(questions: [

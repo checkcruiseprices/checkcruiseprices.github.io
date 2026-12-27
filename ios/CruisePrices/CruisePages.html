@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Cruises</title>
+<!-- The app's Cruises list and cruise page. Merging a change to this file publishes it: phones load the newest copy from the
+     public site (CruisePages.swift). Raise "made" with every change. "needs" is the lowest app build that can run it: raise it
+     when the page asks the app for something new. No client data in here; the app hands it over on the phone. -->
+<meta name="made" content="1"><meta name="needs" content="16">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>
+:root{color-scheme:light dark;--bg:#f2f2f7;--card:#fff;--text:#000;--line:#c6c6c8;--muted:#6c6c70;--faint:#c4c4c7;--brand:#0e6e7c;--good:#127845;--watch:#995900;--press:#e5e5ea}
+@media(prefers-color-scheme:dark){:root{--bg:#000;--card:#1c1c1e;--text:#fff;--line:#38383a;--muted:#a1a1a8;--faint:#5a5a5e;--brand:#66d1cc;--good:#5ccc87;--watch:#f5b859;--press:#2c2c2e}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{-webkit-text-size-adjust:100%}
+body{font:17px/1.3 system-ui,sans-serif;font:-apple-system-body;margin:0;padding:12px max(16px,calc((100vw - 720px)/2)) calc(28px + env(safe-area-inset-bottom));background:var(--bg);color:var(--text);overflow-wrap:break-word;-webkit-user-select:none;user-select:none}
+h2{font-size:.88em;font-weight:600;color:var(--muted);margin:26px 16px 8px}
+main>:first-child{margin-top:0}
+.card{background:var(--card);border-radius:12px;overflow:hidden;margin-top:20px}
+h2+.card{margin-top:0}
+.foot{font-size:.77em;color:var(--muted);margin:8px 16px 0}
+.r{position:relative;display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:44px;padding:11px 16px;text-align:left;font:inherit;color:inherit;background:none;border:0}
+.r+.r::before,.r+.sub::before{content:"";position:absolute;top:0;left:16px;right:0;border-top:.5px solid var(--line)}
+button.r:active{background:var(--press)}button:disabled{opacity:.4}
+.act{color:var(--brand)}.act.bad{color:#d70015}
+.go::after{content:"";flex:none;width:8px;height:8px;border:solid var(--faint);border-width:2px 2px 0 0;transform:rotate(45deg)}
+.l{flex:1 1 auto;min-width:0}.v{flex:0 1 auto;text-align:right;font-variant-numeric:tabular-nums}
+.l>div+div,.v>div+div{margin-top:2px}
+.s{font-size:.88em}.f{font-size:.77em}.m{color:var(--muted)}.b{font-weight:600}
+.good{color:var(--good)}.watch{color:var(--watch)}.brand{color:var(--brand)}
+.sub{position:relative;font-size:.88em;font-weight:600;color:var(--muted);padding:14px 16px 2px}
+.own{background:color-mix(in srgb,var(--brand) 16%,transparent)}
+.price{font-size:2em;font-weight:700;line-height:1.15;font-variant-numeric:tabular-nums}
+.head{padding:14px 16px}.head>div+div{margin-top:4px}
+.stats{display:flex;flex-wrap:wrap;gap:6px 22px;padding-top:8px}
+.fact .v{color:var(--muted)}.fact .brand{color:var(--brand)}
+.top{align-items:flex-start}.top.go::after{align-self:center}.keep{flex:none;white-space:nowrap}
+.empty{text-align:center;padding:18vh 24px;color:var(--muted)}.empty b{display:block;color:var(--text);font-size:1.2em;margin-bottom:6px}
+svg{display:block;width:100%;touch-action:pan-y}svg text{font-size:11px;fill:var(--muted)}
+</style></head><body><main id="main"></main>
+<script>
+"use strict";
+let S = null;                 // what the app last handed over
+const app = (op, more) => window.webkit.messageHandlers.app.postMessage({op, ...more});
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"})[c]);
+const cap = s => s ? s[0].toUpperCase() + s.slice(1) : "";
+const money = (v, cur = "USD") => {
+  const n = Math.abs(Math.round(v) - v) < 0.005 ? 0 : 2;
+  return new Intl.NumberFormat("en-US", {style: "currency", currency: cur || "USD", minimumFractionDigits: n, maximumFractionDigits: n}).format(v);
+};
+// Dates are calendar days, "2027-05-23"
+const utc = s => { const p = String(s).slice(0, 10).split("-").map(Number); return p.length === 3 && p.every(Number.isFinite) ? Date.UTC(p[0], p[1] - 1, p[2]) : null; };
+const day = (s, o) => utc(s) === null ? s : new Intl.DateTimeFormat("en-US", {timeZone: "UTC", ...o}).format(utc(s));
+const long = s => day(s, {month: "short", day: "numeric", year: "numeric"}), short = s => day(s, {month: "short", day: "numeric"});
+const until = s => utc(s) === null ? null : Math.round((utc(s) - utc(S.today)) / 864e5);
+const away = s => { const n = until(s); return n === null ? "" : n < 0 ? "passed" : n === 0 ? "today" : n === 1 ? "tomorrow" : `in ${n} days`; };
+
+const acts = [];              // what each button does, by number
+const press = f => `data-a="${acts.push(f) - 1}"`;
+const card = rows => { const r = rows.filter(Boolean); return r.length ? `<div class="card">${r.join("")}</div>` : ""; };
+const section = (title, rows, foot) => { const c = card(rows); return c && (title ? `<h2>${esc(title)}</h2>` : "") + c + (foot ? `<p class="foot">${esc(foot)}</p>` : ""); };
+const fact = (name, value) => value ? `<div class="r fact"><div>${esc(name)}</div><div class="v">${esc(value)}</div></div>` : "";
+const action = (name, f, o = {}) => `<button class="r act ${o.bad ? "bad" : ""}" ${o.off ? "disabled" : ""} ${press(f)}>${esc(name)}</button>`;
+const link = (name, note, f, cls = "m") => `<button class="r go" ${press(f)}><div class="l"><div>${esc(name)}</div>${note ? `<div class="s ${cls}">${esc(note)}</div>` : ""}</div></button>`;
+
+// ---- the list: the same lines in the same words for every cruise line
+
+const SAME = {Inside: "Interior", Veranda: "Balcony", Verandah: "Balcony", "Mini-Suite / Club Balcony": "Mini-Suite"};
+const watching = c => c.booked === "watching";
+const listName = c => c.guest || c.label || (c.mine ? (watching(c) ? "Fare watch" : "No guest name") : c.email);
+const listNumber = c => c.line + (c.resnum ? ` #${c.resnum}` : "");
+const listRoom = c => {
+  const type = c.cabin === "Balcony" && c.price_type === "Neighborhood Balcony" ? c.price_type : SAME[c.cabin] || c.cabin;
+  return c.category ? `${type} (${c.category})` : type;
+};
+
+function listStatus(c) {
+  const x = c.x, d = (t, cls = "m") => `<div class="s ${cls}">${esc(t)}</div>`;
+  if (c.stopped || c.past) return d(c.stopped ? "Stopped" : "Sailed");
+  if (x.saving) return d(`${money(x.saving, c.currency)} less`, "good b");
+  if (x.maybeSaving) return d("Check room", "watch b");
+  if (x.roomPrice == null && c.price == null) {
+    if (x.checkedRoom) return d(`${x.checkedRoom.similar ? "Similar," : "As of"} ${short(x.checkedRoom.day)}`);
+    if (x.otherBalcony) return d("Check room", "watch b");
+    return d(c.sold_out ? "Not on sale" : "Not priced yet");
+  }
+  if (x.reachedTarget) return d("At your target", "good b");
+  if (c.signal && x.roomPrice == null) return d(`Lowest ${c.price_type}`);
+  if (c.paid != null && c.comparable && x.roomPrice != null) return d(x.roomPrice - c.paid >= 1 ? `${money(x.roomPrice - c.paid, c.currency)} more` : "Same price");
+  return "";
+}
+
+function listRow(c) {
+  const x = c.x, p = x.roomPrice ?? c.price ?? x.checkedRoom?.total, left = until(c.final_payment);
+  const due = c.booked === "deposit" && !c.stopped && !c.closed && left !== null && left >= 0 && left <= 30;
+  const paid = c.paid != null ? `Paid ${money(c.paid, c.currency)}` : c.target != null ? `Target ${money(c.target, c.currency)}` : watching(c) ? "Not booked" : "Paid: not given";
+  return `<button class="r go top" ${press(() => app("push", {screen: "cruise", row: c.row}))}><div class="l"><div class="b">${esc(c.ship)}</div><div class="s">${esc(long(c.sail))}</div>
+    <div class="s m">${esc(listName(c))}</div><div class="s m">${esc(listNumber(c))}</div><div class="s m">${esc(listRoom(c))}</div>
+    ${due ? `<div class="f b watch">Final payment ${away(c.final_payment)}${c.final_payment_estimated ? " (estimate)" : ""}</div>` : ""}</div>
+    <div class="v keep"><div class="b ${p == null ? "m" : ""}">${p == null ? "No price" : money(p, c.currency)}</div><div class="s m">${esc(paid)}</div>${listStatus(c)}</div></button>`;
+}
+
+const bySail = (a, b) => a.sail < b.sail ? -1 : a.sail > b.sail ? 1 : a.row - b.row;
+const found = c => {
+  const hay = [c.label, c.guest, c.ship, c.line, c.cabin, listRoom(c), c.room, c.category, c.resnum, c.email, c.sail, long(c.sail)].join(" ").toLowerCase();
+  return S.search.toLowerCase().split(/\s+/).every(w => hay.includes(w));
+};
+
+function listPage() {
+  const s = S.search.trim(), all = S.cruises.filter(c => !s || found(c)), group = g => all.filter(c => c.x.group === g).sort(bySail);
+  if (!S.cruises.length) return S.loading ? `<div class="empty">Reading the tracker…</div>` : S.error ? "" : `<div class="empty"><b>No cruises yet</b>Add a watch with +, or tag a reservation in Settings.</div>`;
+  if (!all.length) return `<div class="empty"><b>No results</b>Nothing matches “${esc(s)}”.</div>`;
+  const drops = group("reprice").sort((a, b) => b.x.saving - a.x.saving), done = group("done"), sums = {};
+  drops.forEach(c => { const k = c.currency || "USD"; sums[k] = (sums[k] || 0) + c.x.saving; });      // per currency, never added together
+  return [
+    s ? "" : card([S.next && link("Key dates", `Next: ${S.next.name.toLowerCase()}, ${short(S.next.date)}`, () => app("push", {screen: "keydates"})),
+                   S.rooms.count && link("Rooms to check", S.rooms.waiting ? `${S.rooms.waiting} may have dropped` : "None waiting", () => app("push", {screen: "rooms"}), S.rooms.waiting ? "watch" : "m")]),
+    section("Reprice today", drops.map(listRow), Object.keys(sums).sort().map(k => money(sums[k], k)).join(" + ") + " below what was paid, for these rooms."),
+    section("Booked", group("booked").map(listRow)),
+    section("Watching", group("watching").map(listRow)),
+    section("Past final payment", group("closed").map(listRow)),
+    s ? section("Stopped and sailed", done.map(listRow))
+      : card([done.length && `<button class="r go" ${press(() => app("push", {screen: "finished"}))}><div class="l">Stopped and sailed</div><div class="v m">${done.length}</div></button>`]),
+    S.stale ? `<p class="foot">Last updated ${esc(S.stale)}. Pull down to refresh.</p>` : "",
+  ].join("");
+}
+
+const finishedPage = () => section("", S.cruises.filter(c => c.x.group === "done").sort((a, b) => -bySail(a, b)).map(listRow)) || `<div class="empty">Nothing here.</div>`;
+
+// ---- one cruise
+
+function headPart(c) {
+  const x = c.x, p = x.roomPrice ?? c.price, m = v => money(v, c.currency), o = [];
+  const say = (t, cls = "f m") => o.push(`<div class="${cls}">${esc(t)}</div>`);
+  if (p != null) {
+    say(c.signal && x.roomPrice == null ? `Lowest ${c.price_type} today, whole cabin` : c.stopped ? "Last price, whole cabin" : "Today, whole cabin", "s m");
+    say(m(p), "price");
+    if (x.saving) say(`${m(x.saving)} less than paid`, "b good");
+    else if (x.maybeSaving) say(`${m(x.maybeSaving)} under what was paid, but not this room's price. Check it before calling.`, "s watch");
+    else if (x.reachedTarget) say(`At or below your ${m(c.target)} target`, "b good");
+    else if (c.closed) say("Final payment has passed, so a lower price usually isn't refunded.", "s m");
+  } else if (x.checkedRoom) {
+    say(`${x.checkedRoom.similar ? "A similar room" : "This room"} on ${long(x.checkedRoom.day)}, whole cabin`, "s m");
+    say(m(x.checkedRoom.total), "price");
+  } else say(x.otherBalcony ? "Check this room's price" : "No price today", "b");
+  if (x.otherBalcony && x.roomPrice == null) say(`Royal Caribbean's cheapest balcony today is a ${x.otherBalcony}, a different cabin type from this one. Tap See current price for today's ${c.price_type} prices.`);
+  if (c.signal && x.roomPrice == null && c.price != null) say(`${cap(c.your_room) || "This room"} is priced separately. This is the lowest ${c.price_type} rate, which often moves with it.`);
+  if (!c.comparable && !watching(c)) say("This booking is a different kind of fare from the public price, so the two aren't compared.");
+  const last = c.signal && !c.exact_today && c.exact != null ? ["This room's low", c.exact] : x.savedSoFar >= 1 ? ["Saved so far", x.savedSoFar] : ["At the start", c.first];
+  const stats = [["Paid", c.paid], ["Lowest seen", c.low], last].filter(s => s[1] != null);
+  if (stats.length) o.push(`<div class="stats">${stats.map(([n, v]) => `<div><div class="f m">${n}</div><div class="s b">${m(v)}</div></div>`).join("")}</div>`);
+  return `<div class="card head">${o.join("")}</div>`;
+}
+
+function priceNote(c) {
+  const got = c.x.discounts.join(", ");
+  if (["Royal Caribbean", "Celebrity"].includes(c.line)) return got ? `Opens with these discounts: ${got}.` : "No discounts are saved for this cruise. Add them in Edit and the page opens with them.";
+  if (c.line === "Carnival") return got ? `Choose these on Carnival's page: ${got}.` : "Choose any discounts on Carnival's page.";
+  if (c.line === "Norwegian") return "Norwegian adds military, teacher and first responder discounts only after you verify with them.";
+  return c.x.count === 2 ? "Opens with 2 guests." : `Opens with 2 guests. Change it to ${c.x.count} on the page.`;
+}
+
+const typeName = t => t === "Ocean View" ? "Ocean View (window)" : t;       // alone it reads like an ocean view balcony
+
+function typesPart(c) {
+  const on = (c.checked || "").slice(0, 10), t = c.x.cabinTypes;
+  return section(!on || on === S.today ? "Cabin types today" : `Cabin types on ${long(on)}`, t.map(k => {
+    const own = k.name === c.price_type;
+    return `<div class="r"><div class="l ${own ? "b" : ""}">${esc(typeName(k.name))}</div><div class="v">${k.total != null
+      ? `<div class="${own ? "b" : "m"}">${money(k.total, c.currency)}</div>${k.day ? `<div class="f m">Room page, ${k.day === S.today ? "today" : short(k.day)}</div>` : ""}`
+      : `<div class="s m">${k.none ? `None for ${esc(c.x.headcount)}` : "See current price"}</div>`}</div></div>`;
+  }), t.some(k => !k.none && (k.total == null || k.day)) ? "Royal Caribbean's daily prices include only the cheapest kind of balcony. Tap See current price to update the other kind." : "");
+}
+
+function roomsPart(c) {
+  const rooms = c.rooms || [], reads = ["Royal Caribbean", "Celebrity"].includes(c.line);
+  if (!rooms.length) return reads && !c.past && !c.stopped ? section("All room prices", [`<div class="r s m">Tap See current price above. When you close the page, every room price on it is listed here.</div>`]) : "";
+  const own = r => r.own === "category" ? (watching(c) ? "The category you're watching" : "Your category")
+    : `${watching(c) ? "The" : "Your"} room type${c.category ? `, booked as ${c.category}` : ""}`;
+  const rows = [...new Set(rooms.map(r => r.type))].flatMap(t => [`<div class="sub" role="heading" aria-level="3" id="rooms-${esc(t)}">${esc(typeName(t))}</div>`,
+    ...rooms.filter(r => r.type === t).map((r, i) => `<div class="r ${r.own ? "own" : ""}" ${i ? "" : 'style="padding-top:4px"'}><div class="l"><div class="${r.own ? "b" : ""}">${esc(r.name || r.type)}</div>
+      <div class="f m">${esc([r.code, r.assigned ? "they pick the cabin" : ""].filter(Boolean).join(" · "))}</div>${r.own ? `<div class="f b brand">${esc(own(r))}</div>` : ""}</div>
+      <div class="v ${r.own ? "b" : ""}">${money(r.total, c.currency)}</div></div>`)]);
+  const note = ["Whole cabin, for this party.", reads && "The page shows the cheapest category of each room type. Tap See current price to update this list.",
+    c.rooms_nonrefundable && "These are non-refundable deposit prices. This booking's deposit is refundable.",
+    c.category && !rooms.some(r => r.own) && `Category ${c.category} isn't in the list, so it may be sold out.`].filter(Boolean).join(" ");
+  return section(c.rooms_day === S.today ? "All room prices today" : `All room prices on ${long(c.rooms_day)}`, rows, note);
+}
+
+function datesPart(c) {
+  return section("Key dates", c.x.keyDates.map(d => {
+    const n = until(d.date), over = d.status === "Passed", urgent = d.status === "Check now" || d.kind === "due" && n >= 0 && n <= 14;
+    return `<div class="r ${over ? "m" : ""}"><div class="l"><div>${esc(d.name)}</div>${d.note && !over ? `<div class="f m">${esc(d.note)}</div>` : ""}</div>
+      <div class="v keep"><div>${d.about ? "About " : ""}${esc(long(d.date))}</div><div class="s ${urgent ? "watch" : d.status === "Open now" ? "good" : "m"}">${esc(d.status)}</div></div></div>`;
+  }), `From ${c.line}'s usual rules, so check with them before counting on a day.`);
+}
+
+function chartPart(c) {
+  const pts = (c.history || []).map(h => ({t: utc(h.d), p: h.p, d: h.d})).filter(h => h.t !== null);
+  if (pts.length < 2) return "";
+  return `<h2>Price history</h2><div class="card head"><div class="s m" id="when" aria-live="polite">${esc(chartText(c))}</div><svg id="chart" height="180" role="img" aria-label="Price history, from ${money(pts[0].p, c.currency)} to ${money(pts.at(-1).p, c.currency)}"></svg></div>`;
+}
+const chartText = c => c.signal ? `Lowest ${c.price_type} rate each day` : "Each day it was checked";
+
+function drawChart(c) {
+  const svg = document.getElementById("chart");
+  if (!svg) return;
+  const pts = c.history.map(h => ({t: utc(h.d), p: h.p, d: h.d})).filter(h => h.t !== null), W = svg.clientWidth, H = 180, R = 58, B = 20, paid = c.comparable ? c.paid : null;
+  const all = pts.map(p => p.p).concat(paid ?? []), a = Math.min(...all), b = Math.max(...all), pad = Math.max((b - a) * .15, 20), lo = Math.max(0, a - pad), hi = b + pad;
+  const t0 = pts[0].t, t1 = pts.at(-1).t, X = t => 2 + (t - t0) / (t1 - t0 || 1) * (W - R - 4), Y = p => 6 + (hi - p) / (hi - lo) * (H - B - 12);
+  const step = [1, 2, 5].flatMap(k => [10, 100, 1000, 10000].map(m => k * m)).sort((x, y) => x - y).find(s => (hi - lo) / s <= 4) || 1e5;
+  let o = "";
+  for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) o += `<line x1="0" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)" stroke-width=".5"/><text x="${W - R + 6}" y="${Y(v) + 4}">${money(v, c.currency)}</text>`;
+  o += `<text x="0" y="${H - 4}">${esc(short(pts[0].d))}</text><text x="${W - R}" y="${H - 4}" text-anchor="end">${esc(short(pts.at(-1).d))}</text>`;
+  if (paid != null) o += `<line x1="0" x2="${W - R}" y1="${Y(paid)}" y2="${Y(paid)}" stroke="var(--muted)" stroke-dasharray="4 4"/><text x="${W - R - 2}" y="${Y(paid) - 5}" text-anchor="end">Paid</text>`;
+  o += `<path fill="none" stroke="var(--brand)" stroke-width="2" d="M${pts.map((p, i) => (i ? `H${X(p.t)}V${Y(p.p)}` : `${X(p.t)} ${Y(p.p)}`)).join("")}"/><g id="near"></g>`;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.innerHTML = o;
+  const near = document.getElementById("near"), when = document.getElementById("when");
+  const show = e => {
+    const x = e.clientX - svg.getBoundingClientRect().left, p = pts.reduce((m, q) => Math.abs(X(q.t) - x) < Math.abs(X(m.t) - x) ? q : m);
+    near.innerHTML = `<line x1="${X(p.t)}" x2="${X(p.t)}" y1="0" y2="${H - B}" stroke="var(--faint)"/><circle cx="${X(p.t)}" cy="${Y(p.p)}" r="5" fill="var(--brand)"/>`;
+    when.textContent = `${money(p.p, c.currency)} on ${short(p.d)}`;
+  };
+  svg.onpointerdown = show; svg.onpointermove = e => { if (e.pressure || e.buttons) show(e); };
+  svg.onpointerup = svg.onpointercancel = svg.onpointerleave = () => { near.innerHTML = ""; when.textContent = chartText(c); };
+}
+
+function cruisePage() {
+  const c = S.cruises[0];
+  if (!c) return `<div class="empty"><b>Not in the app</b>You can bring it back in Settings.</div>`;
+  const x = c.x, w = watching(c), power = ["Royal Caribbean", "Celebrity"].includes(c.line) && !w && !c.past, last = (c.last_alert || ""), full = c.booked === "full";
+  return [
+    headPart(c),
+    x.notice ? card([`<div class="r s">${esc(x.notice)}</div>`]) : "",
+    !c.past && x.canPrice ? section("", [action("See current price", () => app("price"))], priceNote(c)) : "",
+    !w && !c.stopped && !c.past ? card([action("I repriced this", () => app("sheet", {name: "reprice"}))]) : "",
+    power ? section("", [action("Open CruisingPower", () => app("safari", {url: "https://www.cruisingpower.com/", copy: c.resnum}))],
+      c.resnum ? `Copies reservation ${c.resnum} and opens Safari, where your ${S.device} can fill in your sign-in.` : `Opens in Safari, where your ${S.device} can fill in your sign-in.`) : "",
+    chartPart(c), typesPart(c), roomsPart(c), datesPart(c),
+    section("Booking", [fact("Guest", c.guest), fact("Status", S.booked[c.booked]), fact("Cruise line", c.line), fact("Ship", c.ship), fact("Sails", `${long(c.sail)}, ${away(c.sail)}`),
+      fact("Nights", c.nights), fact("Room", x.roomText), fact("Party", x.party), fact("Discounts", x.discounts.join(", ")),
+      !w && (!x.keyDates.length || full) && fact(c.final_payment_estimated ? "Final payment (estimate)" : "Final payment", c.final_payment && long(c.final_payment)),
+      c.resnum && `<button class="r fact" ${press(() => app("copy", {text: c.resnum, say: "Reservation number copied."}))}><div>Reservation</div><div class="v brand">${esc(c.resnum)} · Copy</div></button>`]),
+    section("Alerts", [fact("Go to", c.email), fact("Copy to", c.also), fact("Alert on a drop of", c.drop), c.target != null && fact("Target price", money(c.target, c.currency)),
+      c.daily && fact("Every morning", "Yes"), fact("Last alert", last && long(last)), fact("Last checked", c.checked ? long(c.checked) : "Not yet")]),
+    section("", [action("Watch another cabin on this sailing", () => app("sheet", {name: "watch"}), {off: !x.known || c.past}),
+      c.stopped ? action("Turn alerts back on", () => app("change", {action: "stop", body: {stopped: false}}))
+        : !c.past && action("Stop alerts for this cruise", () => app("change", {action: "stop", body: {stopped: true}, ask: {title: "Stop alerts for this cruise?", button: "Stop alerts",
+            text: c.mine ? "The tracker stops checking its price. You can turn it back on here." : `${c.email} stops getting emails about this cruise.`}})),
+      action(c.mine ? "Hide from this app" : "Remove tag", () => app("change", {action: "tag", body: {shown: false}, leave: true}))],
+      c.mine ? "Hiding changes only this app. Alerts keep going." : "You tagged this reservation. Removing the tag changes only this app."),
+  ].join("");
+}
+
+// ----
+
+function draw(state) {
+  S = state;
+  acts.length = 0;
+  const page = {list: listPage, finished: finishedPage, cruise: cruisePage}[S.screen];
+  document.getElementById("main").innerHTML = (S.error ? `<div class="card"><div class="r watch">${esc(S.error)}</div></div>` : "") + page();
+  if (S.screen === "cruise" && S.cruises[0]) drawChart(S.cruises[0]);
+  return true;
+}
+document.addEventListener("click", e => { const b = e.target.closest("[data-a]"); if (b) acts[+b.dataset.a](); });
+addEventListener("resize", () => { if (S?.screen === "cruise" && S.cruises[0]) drawChart(S.cruises[0]); });
+</script></body></html>

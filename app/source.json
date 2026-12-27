@@ -17,6 +17,15 @@
       "category": "travel",
       "versions": [
         {
+          "version": "1.15",
+          "buildVersion": "16",
+          "date": "2026-12-26",
+          "localizedDescription": "The Cruises list and each cruise's page now update themselves, like the Quote tab. Changes to how they look arrive without a new install.",
+          "downloadURL": "https://checkcruiseprices.github.io/app/CruisePrices-1.15.ipa",
+          "size": 791199,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "1.14",
           "buildVersion": "15",
           "date": "2026-12-26",
