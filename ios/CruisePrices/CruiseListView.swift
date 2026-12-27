@@ -139,6 +139,7 @@ struct FinishedView: View {
     }
 }
 
+/// One booking in the list. Every cruise line gets the same lines in the same order; what's missing says so instead of leaving a gap.
 struct CruiseRow: View {
     let cruise: Cruise
 
@@ -146,39 +147,38 @@ struct CruiseRow: View {
         let c = cruise
         HStack(alignment: .top, spacing: 12) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(c.title).font(.headline)
-                Text("\(c.label.isEmpty ? "" : c.ship + ", ")\(Day.long(c.sail))").font(.subheadline).foregroundStyle(.secondary)
-                Text([c.roomText, c.who].filter { !$0.isEmpty }.joined(separator: " · ")).font(.subheadline).foregroundStyle(.secondary)
-                if !c.resnum.isEmpty { Text("Reservation \(c.resnum)").font(.subheadline.monospacedDigit()).foregroundStyle(.secondary) }
+                Text(c.ship).font(.headline)
+                Text(Day.long(c.sail)).font(.subheadline)
+                Group {
+                    Text(c.listName)
+                    Text(c.listNumber).monospacedDigit()
+                    Text(c.listRoom)
+                }
+                .font(.subheadline).foregroundStyle(.secondary)
                 if let due = finalPayment { Text(due).font(.footnote.weight(.medium)).foregroundStyle(Color.watch) }
             }
             Spacer(minLength: 0)
             VStack(alignment: .trailing, spacing: 3) {
-                if let p = c.roomPrice ?? c.price {
+                if let p = c.roomPrice ?? c.price ?? c.checkedRoom?.total {
                     Text(Money.text(p, c.currency)).font(.headline.monospacedDigit())
-                    paid
-                    status
-                } else if let r = c.checkedRoom {
-                    Text(Money.text(r.total, c.currency)).font(.headline.monospacedDigit())
-                    paid
-                    Text("\(r.similar ? "Similar room" : "Room price"), \(Day.short(r.day))").font(.subheadline).foregroundStyle(.secondary)
-                } else if c.otherBalcony != nil {
-                    Text("Check room").font(.subheadline.weight(.medium)).foregroundStyle(Color.watch)
-                    paid
                 } else {
-                    Text(c.stopped ? "Stopped" : c.past ? "Sailed" : c.soldOut ? "Not on sale" : "No price").font(.subheadline).foregroundStyle(.secondary)
-                    paid
+                    Text("No price").font(.headline).foregroundStyle(.secondary)
                 }
+                paid
+                status
             }
         }
         .padding(.vertical, 2)
         .accessibilityElement(children: .combine)
     }
 
-    @ViewBuilder private var paid: some View {
-        if let p = cruise.paid {
-            Text("Paid \(Money.text(p, cruise.currency))").font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
+    private var paid: some View {
+        Group {
+            if let p = cruise.paid { Text("Paid \(Money.text(p, cruise.currency))") }
+            else if let t = cruise.target { Text("Target \(Money.text(t, cruise.currency))") }
+            else { Text(cruise.isWatching ? "Not booked" : "Paid: not given") }
         }
+        .font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
     }
 
     @ViewBuilder private var status: some View {
@@ -187,6 +187,11 @@ struct CruiseRow: View {
             if c.stopped || c.past { Text(c.stopped ? "Stopped" : "Sailed").foregroundStyle(.secondary) }
             else if let s = c.saving { Text("\(Money.text(s, c.currency)) less").fontWeight(.semibold).foregroundStyle(Color.good) }
             else if c.maybeSaving != nil { Text("Check room").fontWeight(.medium).foregroundStyle(Color.watch) }
+            else if c.roomPrice == nil && c.price == nil {
+                if let r = c.checkedRoom { Text("\(r.similar ? "Similar room" : "Room price"), \(Day.short(r.day))").foregroundStyle(.secondary) }
+                else if c.otherBalcony != nil { Text("Check room").fontWeight(.medium).foregroundStyle(Color.watch) }
+                else { Text(c.soldOut ? "Not on sale" : "Not priced yet").foregroundStyle(.secondary) }
+            }
             else if c.reachedTarget { Text("At your target").fontWeight(.semibold).foregroundStyle(Color.good) }
             else if c.signal && c.roomPrice == nil { Text("Lowest \(c.priceType)").foregroundStyle(.secondary) }
             else if let paid = c.paid, c.comparable, let now = c.roomPrice {
