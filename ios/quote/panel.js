@@ -109,7 +109,21 @@ function pageLink(url, text) {
   return a;
 }
 
+// What the switch adds, for the lines in the quote or else the ones named in the form
+function renderGratuities() {
+  const said = $("lines").value.toLowerCase(), asked = Object.keys(GRATUITY).filter(l => LINES[l] && LINES[l].re.test(said));
+  const quoted = [...new Set(state.readings.map(r => r.line || "RCCL"))].filter(l => GRATUITY[l]), lines = quoted.length ? quoted : asked.length ? asked : ["RCCL"];
+  const d = v => Number.isInteger(v) ? `$${v}` : money2(v);
+  $("gratuityNote").textContent = lines.map(l => {
+    const g = GRATUITY[l];
+    if (g.none) return `${g.name}: none to add.`;
+    const own = Object.entries(g.rooms || {}).filter(([, v]) => v !== g.standard).map(([n, v]) => `${n} ${d(v)}`);
+    return `${g.name}: ${d(g.standard)} per guest per day, ${[...own, `suites ${d(g.suite)}`].join(", ")}.`;
+  }).join(" ");
+}
+
 function renderQuote() {
+  renderGratuities();
   const {client, details} = currentQuote();
   $("quote").textContent = client ? "" : "Open a sailing's room page and its prices appear here.";
   for (const part of client.split(/(https:\/\/\S+)/)) $("quote").append(part.startsWith("https://") ? pageLink(part, part) : part);
