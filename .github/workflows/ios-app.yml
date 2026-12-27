@@ -28,6 +28,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build the install file
         run: |
+          # Apple's on-device model needs the iOS 26 SDK; the runner starts on an older Xcode
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
           xcodebuild -version
           xcodebuild -project CruisePrices.xcodeproj -scheme CruisePrices -configuration Release -sdk iphoneos \
             -destination 'generic/platform=iOS' -derivedDataPath build/dd CODE_SIGNING_ALLOWED=NO -quiet build
@@ -60,6 +62,7 @@ jobs:
       - name: Screenshots (simulator, made-up data)
         timeout-minutes: 34
         run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
           DEV=$(xcrun simctl list devices available | grep -E '^ +iPhone [0-9]+ Pro \(' | tail -1 | grep -oE '[0-9A-F-]{36}')
           xcrun simctl boot "$DEV" &
           xcodebuild -project CruisePrices.xcodeproj -scheme CruisePrices -configuration Debug -sdk iphonesimulator ONLY_ACTIVE_ARCH=YES \

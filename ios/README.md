@@ -23,3 +23,9 @@ test files, screenshots or pull request text. The tracker, its data and its emai
   It runs here because builds are free in a public repository; in the private one they use up the tracker's monthly allowance.
 - **New version**: raise the version and build in the project, then put the install file in `app/` and a new entry first in `app/source.json`.
 - **Try it without the tracker**: run a Debug build with the launch argument `-demo`.
+
+## On-device AI in the Quote tab
+
+`quote/ai.js` asks Apple's model on the phone (`OnDeviceAI.swift`, app 1.16 on iOS 26 with Apple Intelligence) about what the rules in
+`quote/reader.js` left empty, checks each answer and marks it as a guess. The questions live in `ai.js`, so changing them is a web change.
+Building needs Xcode 26; `UIDesignRequiresCompatibility` keeps the app's look. `quote/preview.js` draws the Word document on screen.

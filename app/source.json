@@ -17,6 +17,15 @@
       "category": "travel",
       "versions": [
         {
+          "version": "1.16",
+          "buildVersion": "17",
+          "date": "2026-12-27",
+          "localizedDescription": "Quote can use Apple's AI on your iPhone to read what a client wrote. It's free and nothing leaves the phone. Needs iOS 26 with Apple Intelligence on.",
+          "downloadURL": "https://checkcruiseprices.github.io/app/CruisePrices-1.16.ipa",
+          "size": 818838,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "1.15",
           "buildVersion": "16",
           "date": "2026-12-26",
