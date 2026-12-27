@@ -61,7 +61,7 @@ const places = (from, to) => cleanPort_(from) + (to && cleanPort_(to) !== cleanP
 // One sailing in the shape buildQuote reads. rates: [[room type, the line's own name or "", price per guest]], cheapest type first
 function leadReading(line, prefix, x, [adults, children], rates) {
   const n = adults + children;
-  return {line, lineName: LINES[line].name, ...x, shipCode: prefix + x.shipCode, adults, children, portsOfCall: x.portsOfCall || [],
+  return {line, lineName: LINES[line].name, ...x, shipCode: prefix + x.shipCode, adults, children, portsOfCall: x.portsOfCall || [], when: Date.now(),
     rates: rates.filter(([, , p]) => p > 0).map(([type, label, p]) => ({cabin: CABINS[type], label, name: "lowest price", code: label || type, gty: true, lead: true, connecting: false, total: wholeCents(p * n), taxes: null, nrd: false}))};
 }
 // "Ft. Lauderdale, Florida" and "Orlando (Port Canaveral)" read the same way on every line

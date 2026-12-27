@@ -111,14 +111,14 @@ function renderQuote() {
   for (const r of state.readings) {
     const div = document.createElement("div");
     div.className = "item";
-    const when = new Date(r.when).toLocaleTimeString([], {hour: "numeric", minute: "2-digit"});
+    const when = r.when ? ` · read ${new Date(r.when).toLocaleTimeString([], {hour: "numeric", minute: "2-digit"})}` : "";      // none in a quote saved before Dec 27, 2026
     const text = document.createElement("span");
     const open = document.createElement("a");
     open.href = sailingUrl(r, state.sailingPaths);
     open.textContent = `${shipName(r.shipCode, r.shipName)} · ${niceDate(r.sailDate)}`;
     open.title = "Open this sailing on the cruise line's site";
     open.addEventListener("click", e => { e.preventDefault(); chrome.tabs.create({url: open.href, active: true}); });
-    text.append(open, ` · ${partyLabel(r.adults, r.children)} · read ${when}`);
+    text.append(open, ` · ${partyLabel(r.adults, r.children)}${when}`);
     const x = document.createElement("button");
     x.className = "x";
     x.textContent = "✕";
