@@ -22,6 +22,6 @@
     reader.readAsDataURL(made);
     made = null;
   };
-  document.getElementById("shareText").addEventListener("click", () => share(buildQuote(state.readings, state.prefs).client));
+  document.getElementById("shareText").addEventListener("click", () => share(currentQuote().client));
   for (const id of ["getQuotes", "newQuote", "priceAll"]) document.getElementById(id).addEventListener("click", () => document.activeElement && document.activeElement.blur());
 })();

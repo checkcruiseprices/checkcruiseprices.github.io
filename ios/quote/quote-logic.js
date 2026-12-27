@@ -79,9 +79,9 @@ function sortReadings(readings) {
     a.adults + a.children - b.adults - b.children || a.children - b.children);
 }
 
-// Returns {client, details}. client is what gets copied.
+// Returns {client, details}. client is what gets copied. opts.paths: the itinerary pages known for Royal Caribbean's links.
 function buildQuote(readings, opts) {
-  const blocks = new Map(), details = new Map(), flags = [];
+  const blocks = new Map(), details = new Map(), links = new Map(), flags = [];
   let hasCarnival = false;
   const leadOnly = new Set();
   for (const r of sortReadings(readings)) {
@@ -91,6 +91,7 @@ function buildQuote(readings, opts) {
       const head = `${shipName(r.shipCode, r.shipName)} · ${niceDate(r.sailDate)}${nights}${r.port ? ` from ${r.port}` : ""}`;
       blocks.set(key, [head]);
       details.set(key, [head]);
+      links.set(key, (sailingUrl(r, opts.paths) || "").replace(/\|/g, "%7C"));      // a bare | would cut the link short in a text or email
     }
     const who = partyLabel(r.adults, r.children), guests = r.adults + r.children;
     if (r.line && r.rates.every(x => x.lead)) {
@@ -134,8 +135,8 @@ function buildQuote(readings, opts) {
     }
   }
   const mixed = flags.some(Boolean) && !flags.every(Boolean);
-  let client = [...blocks.values()].map(rows => rows.map(x =>
-    typeof x === "string" ? x : x.text + (mixed && x.nrd ? " *" : "")).join("\n")).join("\n\n");
+  let client = [...blocks].map(([key, rows]) => [...rows.map(x =>
+    typeof x === "string" ? x : x.text + (mixed && x.nrd ? " *" : "")), links.get(key)].filter(Boolean).join("\n")).join("\n\n");
   if (mixed) client += "\n\n* Non-refundable deposit rate.";
   else if (flags.length && flags.every(Boolean)) client += "\n\nRates shown are non-refundable deposit rates.";
   if (hasCarnival && opts.gratuities) leadOnly.add("Carnival");
