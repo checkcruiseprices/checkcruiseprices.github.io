@@ -3,7 +3,18 @@ const NEIGHBORHOOD = /neighborhood|ngbh|nbhd|central park|boardwalk|surfside/i;
 const NEIGHBORHOOD_SHIPS = new Set(["OA", "AL", "HM", "SY", "WN", "UT", "IC", "ST", "LE", "HE"]);
 const CABINS = {Interior: "INTERIOR", Oceanview: "OUTSIDE", Balcony: "BALCONY", Suite: "DELUXE"};
 const TYPE_ORDER = ["Interior", "Oceanview", "Balcony", "Suite"];
-const GRATUITY = {standard: 18.5, suite: 21};
+// Per guest per day, from each line's own site on GRATUITY_CHECKED. Lines raise these about once a year, without notice.
+// rooms: the line's own room names that pay something other than standard or suite. free: guests under this age pay nothing.
+const GRATUITY_CHECKED = "Dec 26, 2026";
+const GRATUITY = {
+  RCCL: {name: "Royal Caribbean", standard: 18.5, suite: 21},
+  CELEBRITY: {name: "Celebrity", standard: 19.5, suite: 24.5, rooms: {"Concierge Class": 20.5, AquaClass: 20.5}},
+  CARNIVAL: {name: "Carnival", standard: 17, suite: 19, free: 2},
+  NCL: {name: "Norwegian", standard: 20, suite: 25, rooms: {"Club Balcony Suite": 20}, free: 3},
+  PRINCESS: {name: "Princess", standard: 18, suite: 20, rooms: {"Mini-Suite": 19}},
+  HAL: {name: "Holland America", standard: 18, suite: 20},
+  SEABOURN: {name: "Seabourn", none: true},
+};
 const SHIPS = {AD: "Adventure", AL: "Allure", AN: "Anthem", BR: "Brilliance", EN: "Enchantment", EX: "Explorer", FR: "Freedom",
   GR: "Grandeur", HM: "Harmony", HE: "Hero", IC: "Icon", ID: "Independence", JW: "Jewel", LE: "Legend", LB: "Liberty", MA: "Mariner",
   NV: "Navigator", OA: "Oasis", OY: "Odyssey", OV: "Ovation", QN: "Quantum", RD: "Radiance", RH: "Rhapsody", SR: "Serenade",
@@ -70,8 +81,16 @@ function pickRate(rates, cabin, neighborhood, wantsGty) {
   return hits.length ? hits.reduce((a, b) => (b.total < a.total ? b : a)) : null;
 }
 
-function gratuityFor(rate, nights, guests) {
-  return (rate.cabin === "DELUXE" ? GRATUITY.suite : GRATUITY.standard) * nights * guests;
+// Without a reading it's Royal Caribbean's, for its Word document
+const gratuityLine = r => GRATUITY[(r && r.line) || "RCCL"];
+// Seabourn doesn't expect any; Celebrity's Galapagos fares include them
+const noGratuities = r => !!gratuityLine(r).none || /^Celebrity (Flora|Xpedition|Xploration)$/.test(r.shipName || "");
+function gratuityFor(rate, nights, guests, reading) {
+  if (reading && noGratuities(reading)) return 0;
+  const g = gratuityLine(reading), day = (g.rooms || {})[rate.label] || (rate.cabin === "DELUXE" ? g.suite : g.standard);
+  // Hawaii taxes Norwegian's service charge; Pride of America sails only there
+  const tax = reading && /pride of america/i.test(reading.shipName || "") ? 1.04275 : 1;
+  return Math.round(day * nights * guests * tax * 100) / 100;
 }
 
 function sortReadings(readings) {
@@ -82,8 +101,17 @@ function sortReadings(readings) {
 // Returns {client, details}. client is what gets copied. opts.paths: the itinerary pages known for Royal Caribbean's links.
 function buildQuote(readings, opts) {
   const blocks = new Map(), details = new Map(), links = new Map(), flags = [];
-  let hasCarnival = false;
-  const leadOnly = new Set();
+  const notes = new Set();
+  // The price to show for one room, with gratuities when they're asked for
+  const priced = (r, rate) => {
+    const plain = {total: rate.total, extra: "", suffix: "incl. taxes & fees"}, g = gratuityLine(r), guests = r.adults + r.children;
+    if (!opts.gratuities) return plain;
+    if (noGratuities(r)) { notes.add(`${shipName(r.shipCode, r.shipName)}: no gratuities to add.`); return plain; }
+    if (!r.nights) { notes.add(`${shipName(r.shipCode, r.shipName)}: gratuities not added, its number of nights wasn't given.`); return plain; }
+    if (r.children && g.free) notes.add(`${g.name} doesn't charge gratuities for children under ${g.free}. They're counted here.`);
+    const add = gratuityFor(rate, r.nights, guests, r);
+    return {total: rate.total + add, extra: ` + ${money2(add)} gratuities`, suffix: "incl. taxes, fees & gratuities"};
+  };
   for (const r of sortReadings(readings)) {
     const key = r.shipCode + r.sailDate + (r.line ? r.packageCode : "");      // some lines sell a 7 and a 14 night cruise from the same day
     if (!blocks.has(key)) {
@@ -93,7 +121,7 @@ function buildQuote(readings, opts) {
       details.set(key, [head]);
       links.set(key, (sailingUrl(r, opts.paths) || "").replace(/\|/g, "%7C"));      // a bare | would cut the link short in a text or email
     }
-    const who = partyLabel(r.adults, r.children), guests = r.adults + r.children;
+    const who = partyLabel(r.adults, r.children);
     if (r.line && r.rates.every(x => x.lead)) {
       // The other lines' searches give one lowest price per room type, not GTY vs room selection. A line's own names (Mini-Suite,
       // AquaClass, The Haven) each get a row under the type they belong to.
@@ -102,12 +130,11 @@ function buildQuote(readings, opts) {
         const own = r.rates.filter(x => x.cabin === CABINS[t]);
         return own.length ? own.map(x => [x.label || t, x]) : [[t, null]];
       });
-      if (opts.gratuities && r.line !== "SEABOURN") leadOnly.add(site);
       for (const [t, rate] of kinds) {
-        const label = t === "Oceanview" ? "Ocean View" : t;
-        blocks.get(key).push({text: rate ? `${label} (lowest price) · ${who} · ${money0(rate.total)} incl. taxes & fees${r.military ? " (military rate)" : ""}`
+        const label = t === "Oceanview" ? "Ocean View" : t, p = rate && priced(r, rate);
+        blocks.get(key).push({text: rate ? `${label} (lowest price) · ${who} · ${money0(p.total)} ${p.suffix}${r.military ? " (military rate)" : ""}`
                                          : `${label} · ${who} · not available`});
-        details.get(key).push(rate ? `${label} · ${who}: ${site} lowest price ${money2(rate.total)}` : `${label} · ${who}: not listed`);
+        details.get(key).push(rate ? `${label} · ${who}: ${site} lowest price ${money2(rate.total)}${p.extra}` : `${label} · ${who}: not listed`);
       }
       continue;
     }
@@ -121,14 +148,7 @@ function buildQuote(readings, opts) {
         details.get(key).push(`${label} (${kind}) · ${who}: not listed on the page`);
         continue;
       }
-      let total = rate.total, extra = "", suffix = "incl. taxes & fees";
-      if (r.line === "CARNIVAL") hasCarnival = true;
-      if (opts.gratuities && r.nights && r.line !== "CARNIVAL") {
-        const g = gratuityFor(rate, r.nights, guests);
-        total += g;
-        extra = ` + ${money2(g)} gratuities`;
-        suffix = "incl. taxes, fees & gratuities";
-      }
+      const {total, extra, suffix} = priced(r, rate);
       flags.push(rate.nrd);
       blocks.get(key).push({text: `${label} (${kind}) · ${who} · ${money0(total)} ${suffix}`, nrd: rate.nrd});
       details.get(key).push(`${label} (${kind}) · ${who}: ${rate.code} ${rate.name} · ${money2(rate.total)}${extra}`);
@@ -139,9 +159,7 @@ function buildQuote(readings, opts) {
     typeof x === "string" ? x : x.text + (mixed && x.nrd ? " *" : "")), links.get(key)].filter(Boolean).join("\n")).join("\n\n");
   if (mixed) client += "\n\n* Non-refundable deposit rate.";
   else if (flags.length && flags.every(Boolean)) client += "\n\nRates shown are non-refundable deposit rates.";
-  if (hasCarnival && opts.gratuities) leadOnly.add("Carnival");
-  if (leadOnly.size) client += `\n\n${[...leadOnly].join(" and ")} prices don't include gratuities.`;
-  return {client, details: [...details.values()].map(rows => rows.join("\n")).join("\n\n")};
+  return {client, details: [...[...details.values()].map(rows => rows.join("\n")), ...notes].join("\n\n")};
 }
 
 function roomPageUrl(link, adults, children) {
