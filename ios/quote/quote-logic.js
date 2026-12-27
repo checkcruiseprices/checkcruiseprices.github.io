@@ -216,7 +216,7 @@ function carnivalReadings(json, code, guests, want, military) {
         if (cabin && pp > 0) rates.push({cabin, name: "lowest price", code: k, gty: true, lead: true, connecting: false,
                                          total: Math.round(pp * guests * 100) / 100, taxes: null, nrd: false});
       }
-      out.push({line: "CARNIVAL", shipCode: code, shipName: it.shipName || "", sailDate, adults: guests, children: 0, rates, nights, port, military: !!military,
+      out.push({line: "CARNIVAL", shipCode: code, shipName: it.shipName || "", sailDate, adults: guests, children: 0, when: Date.now(), rates, nights, port, military: !!military,
                 packageCode: String(s.sailingId || ""), itineraryName: it.name || "", portsOfCall: [],
                 url: url ? `https://www.carnival.com${url.split("?")[0]}?sailDate=${sailDate.slice(5, 7)}${sailDate.slice(8, 10)}${sailDate.slice(0, 4)}&numGuests=${guests}` : ""});
     }
