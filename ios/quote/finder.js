@@ -224,6 +224,16 @@ async function hollandParty(host, brand, voyage, adults, children) {
     typeCode: "", categoryCode: "", tourDeparture: base.tourDeparture || base.departDate || base.sailingDate, searchBy: "ROOM_TYPE", roomTypeOption: "", cabinPreference: {accessibleType: "", insuranceCode: "", guests}, upgradeAmenities: true})})).data;
   return Object.fromEntries(d.roomTypes.filter(t => t.available && t.averageFromPrice).map(t => [t.typeCode.split("_").pop(), t.averageFromPrice]));
 }
+// The lowest price for each cabin asked about, in the room types that count. A Royal Caribbean search page gives none: [].
+function lowestPrices(o, rooms, tips) {
+  const types = rooms.map(r => CABINS[r]), low = (r, rates) => Math.min(...rates.filter(x => types.includes(x.cabin)).map(x => x.total + (tips ? gratuityFor(x, r.nights, r.adults + r.children, r) : 0)));
+  if (o.readings) return o.readings.map(r => ({price: low(r, r.rates), guests: r.adults + r.children}));
+  const [adults, children] = o.party;
+  return o.link.lead ? [{price: low({...o.link, adults, children}, Object.entries(o.link.lead).map(([cabin, total]) => ({cabin, total}))), guests: adults + children}] : [];
+}
+const withinBudget = (o, b, rooms) => lowestPrices(o, rooms, b.tips).every(x => x.price <= b.max * (b.each ? x.guests : 1));
+const cheapestOf = (o, rooms) => Math.min(...lowestPrices(o, rooms).map(x => x.price));
+
 const FINDERS = {PRINCESS: princessFind, CELEBRITY: celebrityFind, NCL: norwegianFind, HAL: (f, c, n) => hollandFind("HAL", f, c, n), SEABOURN: (f, c, n) => hollandFind("SEABOURN", f, c, n)};
 
 // Words like Alaska narrow the list by the sailings' names. Caribbean, Europe and the like are named loosely (Perfect Day,

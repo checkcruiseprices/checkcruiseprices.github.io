@@ -300,13 +300,39 @@ function readParty(low) {
   return {cabins: `${adults}${kids ? "+" + kids : ""}`, stated: true, note};
 }
 
-function readRooms(low) {
+// "Under 5000 total", "$2,500 pp max", "budget of 4k", "3000-5000". {max, each, tips, text}, or null. each: per person rather than for the
+// room. A price without $, "k" or a word like budget beside it isn't one.
+const AMOUNT = "(\\$)?\\s*(\\d{1,3}(?:,\\d{3})+|\\d+(?:\\.\\d+)?)\\s*(k|grand)?(?![\\d,/]*\\d)\\b";
+function readBudget(low) {
+  const cash = (sign, n, k) => ({sign, k, v: Number(n.replace(/,/g, "")) * (k ? 1000 : 1)}), not = "(?!\\s*(?:-\\s*)?(?:nights?|nts?|days?|weeks?|people|persons|ppl|guests|adults|kids|cabins|rooms)\\b)";
+  const least = "(?:under|below|less\\s+than|lower\\s+than|cheaper\\s+than|max(?:imum)?(?:\\s+(?:of|is|price|budget))?\\s*:?|up\\s+to|(?:no|not|nothing)\\s+(?:more\\s+than|over|above)|at\\s+most|within|capped\\s+at|(?:cap|limit)\\s+(?:of|is|at)|budget(?:\\s+(?:is|of|for\\s+(?:this|it)|around|about|max|under|up\\s+to))*\\s*[:=]?|spend(?:ing)?(?:\\s+(?:up\\s+to|about|around|over|more\\s+than))?|price\\s+(?:limit|cap)\\s*(?:of|is|:)?)";
+  const year = c => !c.sign && !c.k && c.v >= 2020 && c.v <= 2040, real = c => c.v >= 200 && !year(c);
+  let hit = null, m;
+  const use = (m, c) => { if (!hit && real(c)) hit = {c, at: m.index, end: m.index + m[0].length}; };
+  if ((m = low.match(new RegExp(`(between\\s+|budget[^\\d$]{0,20})?${AMOUNT}\\s*(?:-|–|to|and)\\s*${AMOUNT}${not}`))) && (m[1] || m[2] || m[4] || m[5] || m[7])) use(m, cash(m[5], m[6], m[7]));
+  for (m of low.matchAll(new RegExp(`\\b${least}\\s*${AMOUNT}${not}`, "g"))) use(m, cash(m[1], m[2], m[3]));
+  for (m of low.matchAll(new RegExp(`${AMOUNT}\\s*(?:dollars|usd|bucks)?\\s*(?:(?:pp|p/p|each|per\\s+(?:person|guest|room|cabin)|a\\s+person)\\s*)?(?:(?:in\\s+)?total\\s+)?(?:or\\s+(?:less|under|below)|and\\s+under|max(?:imum)?|budget|tops|limit|total|all[\\s-]in)\\b`, "g"))) use(m, cash(m[1], m[2], m[3]));
+  if (!hit) return null;
+  const tail = low.slice(hit.end).split(/[.;\n]/)[0].slice(0, 45), near = low.slice(Math.max(0, hit.at - 20), hit.end) + tail;
+  return {max: hit.c.v, each: /\bpp\b|p\/p|\bper\s+(?:person|guest|adult|head)\b|\beach\b(?!\s+(?:room|cabin))|\ba\s+(?:person|head)\b|\/\s*(?:person|guest|pp)\b/.test(near),
+    tips: (/\b(?:gratuit\w*|tips)\b/.test(low) && !/\b(?:plus|exclud\w*|without|before|no|not\s+(?:including|counting))\s[^.\n]{0,25}\b(?:gratuit|tips)/.test(low)) || /\ball[\s-]in(?:clusive)?\b/.test(low),
+    text: low.slice(hit.at, hit.end)};
+}
+// The form's box: "5000", "$2,500 per person"
+function parseBudget(text) {
+  if (!text.trim()) return null;
+  const m = text.toLowerCase().match(new RegExp(AMOUNT));
+  return m ? {max: Number(m[2].replace(/,/g, "")) * (m[3] ? 1000 : 1), each: /\bpp\b|person|guest|each|head/.test(text.toLowerCase())} : {error: `Max price "${text.trim()}" should look like 5000 or 2500 per person.`};
+}
+const budgetText = b => `${money0(b.max)} ${b.each ? "per person" : "per room"}`;
+
+function readRooms(low, budget) {
   if (/\b(?:all|every|each)\s+(?:room|cabin|stateroom)?\s*(?:types?|categor(?:y|ies)|options?)\b|\beach\s+type\b/.test(low)) return ["Interior", "Oceanview", "Balcony", "Suite"];
   const no = re => new RegExp(`\\b(?:no|not|don'?t\\s+want|without|avoid|except)\\s+(?:an?\\s+|the\\s+)?(?:${re.source})`).test(low), out = [];
   const kinds = [["Interior", /interiors?|inside(?!\s+(?:the|of))|studios?\b/], ["Oceanview", /ocean\s?-?views?(?!\s+balc)|window(?:s)?\b/], ["Balcony", /balcon(?:y|ies)|\bbalc\b|verandas?h?|concierge\s+class|aqua\s?class/], ["Suite", /suites?|\bhaven\b|penthouses?|neptune/]];
   for (const [name, re] of kinds) if (re.test(low) && !no(re)) out.push(name);
   if (/mini\s?-?suite/.test(low) && !out.includes("Suite")) out.push("Suite");
-  if (!out.length && /\bcheapest\b|\blowest\s+price\b/.test(low) && /\bany\s+(?:room|cabin)\b|\bcheapest\s+(?:room|cabin|option)\b/.test(low)) out.push("Interior");
+  if (!out.length && !budget && /\bcheapest\b|\blowest\s+price\b/.test(low) && /\bany\s+(?:room|cabin)\b|\bcheapest\s+(?:room|cabin|option)\b/.test(low)) out.push("Interior");
   return out;
 }
 
@@ -345,7 +371,9 @@ function readOnce(message, today) {
   // Ship names go, so "Carnival Miami" or "Norwegian Sky" can't be read as something else
   let plain = text;
   for (const s of [...ours, ...theirs]) plain = plain.replace(new RegExp(`\\b${s.name}\\b`, "gi"), " ");
-  const low = plain.toLowerCase().replace(/[ \t]+/g, " ");
+  let low = plain.toLowerCase().replace(/[ \t]+/g, " ");
+  const budget = readBudget(low);
+  if (budget) low = low.replace(budget.text, " ");       // so 5000 can't be read as anything else
   // A line named, or given away by a ship. "not Carnival" doesn't count.
   const lines = new Set([...ours, ...theirs].map(s => s.line));
   for (const [k, l] of Object.entries(LINES)) {
@@ -366,7 +394,7 @@ function readOnce(message, today) {
   const region = (REGIONS.find(([, re]) => re.test(low)) || [""])[0];
   const when = readDates(low, today), party = readParty(low);
   return {lines: [...lines], anyLine: /\bany\s+(?:cruise\s+)?line\b|\ball\s+(?:cruise\s+)?lines\b|\bwhichever\s+line\b/.test(low), ships: ours, theirs, ports, stops: stops.filter(s => !ports.includes(s)), region,
-    start: when.start || "", end: when.end || "", year: when.year || 0, nights: readNights(low), cabins: party.cabins, partyStated: party.stated, partyNote: party.note, rooms: readRooms(low),
+    start: when.start || "", end: when.end || "", year: when.year || 0, nights: readNights(low), cabins: party.cabins, partyStated: party.stated, partyNote: party.note, rooms: readRooms(low, budget), budget,
     military: /\bmilitary\b|\bveterans?\b|\bactive\s+duty\b/.test(low) && !/\b(?:not|no|isn'?t)\s+(?:in\s+the\s+)?(?:military|veteran)/.test(low),
     noShip: /(?:don'?t|do\s+not|not\s+sure|unsure|no\s+idea|unknown|any)\b[^.\n]{0,25}\bship\b/.test(low), military_: /\bmilitary\b|\bveteran/.test(low)};
 }
@@ -380,7 +408,7 @@ function readMessage(message, today = new Date()) {
     if (n.start) { m.start = n.start; m.end = n.end; }
     for (const k of ["ports", "rooms", "ships", "lines", "stops"]) if (n[k].length) m[k] = n[k];
     if (n.ships.length) m.lines = n.lines;
-    for (const k of ["nights", "region"]) if (n[k]) m[k] = n[k];
+    for (const k of ["nights", "region", "budget"]) if (n[k]) m[k] = n[k];
     if (n.partyStated) { m.cabins = n.cabins; m.partyStated = true; m.partyNote = n.partyNote; }
     if (n.military_) m.military = n.military;
   }
