@@ -6,6 +6,7 @@ import UIKit
 final class Store: ObservableObject {
     @Published var signedIn = Keychain.token != nil
     @Published var cruises: [Cruise] = []
+    private(set) var raw: [Int: [String: Any]] = [:]        // each cruise as the tracker sent it, for the pages (CruisePages.swift)
     @Published var questions: QuestionList?
     @Published var updated: Date?
     @Published var loading = false
@@ -32,7 +33,7 @@ final class Store: ObservableObject {
         if CommandLine.arguments.contains("-demo") {
             demo = true
             signedIn = !CommandLine.arguments.contains("pair")
-            cruises = Demo.cruises
+            take(Demo.cruises, Demo.list)
             questions = Demo.questions
             updates = Demo.updates
             rooms = Demo.rooms
@@ -53,8 +54,15 @@ final class Store: ObservableObject {
 
     private func loadSaved() {
         guard let data = try? Data(contentsOf: Self.file), let list = try? API.decode(API.CruiseList.self, data) else { return }
-        cruises = list.cruises
+        take(list.cruises, data)
         updated = (try? FileManager.default.attributesOfItem(atPath: Self.file.path))?[.modificationDate] as? Date
+    }
+
+    /// Set before `cruises`, which is what redraws the pages
+    private func take(_ list: [Cruise], _ data: Data) {
+        let sent = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["cruises"] as? [[String: Any]] ?? []
+        raw = Dictionary(sent.compactMap { c in (c["row"] as? Int).map { ($0, c) } }) { $1 }
+        cruises = list
     }
 
     // MARK: reading
@@ -65,7 +73,7 @@ final class Store: ObservableObject {
         defer { loading = false }
         do {
             let data = try await API.call("cruises")
-            cruises = try API.decode(API.CruiseList.self, data).cruises
+            take(try API.decode(API.CruiseList.self, data).cruises, data)
             try? data.write(to: Self.file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
             updated = Date()
             error = nil
@@ -114,7 +122,7 @@ final class Store: ObservableObject {
     func pricePage(_ row: Int) async throws -> URL {
         if demo { return URL(string: "https://www.royalcaribbean.com/cruises")! }
         let page = try await guarded { try API.decode(API.PricePage.self, try await API.call("price_page", ["row": row])) }
-        guard let u = URL(string: page.url), u.scheme == "https", PricePageButton.sites.contains(u.host() ?? "") else {
+        guard let u = URL(string: page.url), u.scheme == "https", PricePage.sites.contains(u.host() ?? "") else {
             throw APIError(message: "That page isn't on a cruise line's site.")
         }
         return u
@@ -153,8 +161,10 @@ final class Store: ObservableObject {
         if demo { return nil }
         var b = body
         if let row { b["row"] = row }
-        let out = try await guarded { try API.decode(API.Changed.self, try await API.call(action, b)) }
+        let data = try await guarded { try await API.call(action, b) }
+        let out = try API.decode(API.Changed.self, data)
         if let c = out.cruise {
+            raw[c.row] = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["cruise"] as? [String: Any]
             if let i = cruises.firstIndex(where: { $0.row == c.row }) { cruises[i] = c } else { cruises.append(c) }
         } else if let row {
             cruises.removeAll { $0.row == row }
@@ -198,6 +208,7 @@ final class Store: ObservableObject {
         try? FileManager.default.removeItem(at: Self.file)
         Reminders.clear()
         cruises = []
+        raw = [:]
         questions = nil
         updates = nil
         rooms = []

@@ -198,15 +198,6 @@ extension Cruise {
         (rates ?? []).compactMap { r in Discount.names.first { $0.id == r }?.name } + (state.flatMap { $0.isEmpty ? nil : ["\($0) resident"] } ?? [])
     }
 
-    // The list says the same things in the same words for every cruise line; the cruise's own page keeps the line's words.
-    var listName: String { !guest.isEmpty ? guest : !label.isEmpty ? label : mine ? (isWatching ? "Fare watch" : "No guest name") : email }
-    var listNumber: String { resnum.isEmpty ? line : "\(line) #\(resnum)" }
-    var listRoom: String {
-        let same = ["Inside": "Interior", "Veranda": "Balcony", "Verandah": "Balcony", "Mini-Suite / Club Balcony": "Mini-Suite"]
-        let type = cabin == "Balcony" && priceType == "Neighborhood Balcony" ? priceType : same[cabin] ?? cabin
-        return category.isEmpty ? type : "\(type) (\(category))"
-    }
-
     var who: String { guest.isEmpty ? (mine ? "" : email) : guest }
 
     var party: String {
@@ -237,11 +228,6 @@ extension Cruise {
         if price == nil && note.isEmpty && otherBalcony == nil { return "Not priced yet." }
         if note.isEmpty || note == "past final payment" || note.hasPrefix("fare ") || note.hasPrefix("NCL discount") { return nil }
         return note.replacingOccurrences(of: "<[^>]+>", with: "", options: .regularExpression)
-    }
-
-    func matches(_ q: String) -> Bool {
-        let hay = [label, guest, ship, line, cabin, room, category, resnum, email, sail, Day.long(sail)].joined(separator: " ")
-        return q.lowercased().split(separator: " ").allSatisfy { hay.lowercased().contains($0) }
     }
 }
 
