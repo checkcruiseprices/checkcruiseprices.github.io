@@ -47,8 +47,11 @@ jobs:
             --title "Newest test build" --notes "Made by the iPhone app workflow. Install the app through SideStore instead." || true
           gh release upload iphone-app out/CruisePrices.ipa --clobber
 
+  # Pictures only of the screens named, as a pattern, in ios/shots.only ("." is all of them; take the file out before merging).
+  # Without that file there's nothing to do. A slow Mac that runs out of time doesn't fail the run: the other one has the pictures.
   screenshots:
     if: ${{ github.event_name == 'pull_request' }}
+    continue-on-error: true
     strategy:
       fail-fast: false
       matrix: {os: [macos-15, macos-15-intel]}
@@ -60,6 +63,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Screenshots (simulator, made-up data)
+        if: ${{ hashFiles('ios/shots.only') != '' }}
         timeout-minutes: 34
         run: |
           sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
@@ -73,8 +77,7 @@ jobs:
           mkdir -p shots
           # a blank screen makes a tiny file: wait until the app has drawn, then let it settle
           shot() {
-            # a quick look at some screens only: put their names, as a pattern, in ios/shots.only (and take it out before merging)
-            [ ! -f shots.only ] || echo "$1" | grep -qE "$(cat shots.only)" || return 0
+            echo "$1" | grep -qE "$(cat shots.only)" || return 0
             xcrun simctl launch --terminate-running-process "$DEV" com.justinevans.cruiseprices -demo $2
             # two drawn screens 5 seconds apart: the first can still be the screen before
             for _ in $(seq 1 25); do
@@ -128,10 +131,10 @@ jobs:
           shot ipad-updates "updates"
           shot ipad-update "updates update"
       - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        if: ${{ !cancelled() && hashFiles('ios/shots.only') != '' }}
         with: {name: "screenshots-${{ matrix.os }}", path: ios/shots, retention-days: 7, if-no-files-found: ignore}
       - name: Put the screenshots on the iphone-app release
-        if: ${{ github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository }}
+        if: ${{ hashFiles('ios/shots.only') != '' && github.event.pull_request.head.repo.full_name == github.repository }}
         env: {GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}"}
         run: |
           gh release view iphone-app >/dev/null 2>&1 || gh release create iphone-app --prerelease \

@@ -19,7 +19,7 @@ test files, screenshots or pull request text. The tracker, its data and its emai
   cruises on the phone; it can't load or send anything itself, and can only ask for what `CruiseDetailView.ask` allows. Merging a change
   publishes it to phones within minutes, with no app update: raise `made` each time, and `needs` when it relies on something new in the app.
 - **Ship lists**: `python3 ios/make_catalog.py <tracker folder>` after a fleet refresh.
-- **Builds**: the *iPhone app* workflow makes the install file (unsigned, SideStore signs it) and screenshots with made-up data.
+- **Builds**: the *iPhone app* workflow makes the install file (unsigned, SideStore signs it) and, for the screens named in `ios/shots.only`, pictures with made-up data.
   It runs here because builds are free in a public repository; in the private one they use up the tracker's monthly allowance.
 - **New version**: raise the version and build in the project, then put the install file in `app/` and a new entry first in `app/source.json`.
 - **Try it without the tracker**: run a Debug build with the launch argument `-demo`.
