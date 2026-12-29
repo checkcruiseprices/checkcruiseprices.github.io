@@ -17,6 +17,15 @@
       "category": "travel",
       "versions": [
         {
+          "version": "1.17",
+          "buildVersion": "18",
+          "date": "2026-12-29",
+          "localizedDescription": "Updates: Open this cruise works again, and each update is laid out so the price, what to do and the cabin prices are easy to see.",
+          "downloadURL": "https://checkcruiseprices.github.io/app/CruisePrices-1.17.ipa",
+          "size": 806760,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "1.16",
           "buildVersion": "17",
           "date": "2026-12-27",
