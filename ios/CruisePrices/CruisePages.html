@@ -1,9 +1,9 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>Cruises</title>
-<!-- The app's Cruises list and cruise page. Merging a change to this file publishes it: phones load the newest copy from the
+<!-- The app's Cruises list and cruise page, and since 1.17 its Updates. Merging a change to this file publishes it: phones load the newest copy from the
      public site (CruisePages.swift). Raise "made" with every change. "needs" is the lowest app build that can run it: raise it
      when the page asks the app for something new. No client data in here; the app hands it over on the phone. -->
-<meta name="made" content="1"><meta name="needs" content="16">
+<meta name="made" content="2"><meta name="needs" content="16">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>
 :root{color-scheme:light dark;--bg:#f2f2f7;--card:#fff;--text:#000;--line:#c6c6c8;--muted:#6c6c70;--faint:#c4c4c7;--brand:#0e6e7c;--good:#127845;--watch:#995900;--press:#e5e5ea}
@@ -33,6 +33,15 @@ button.r:active{background:var(--press)}button:disabled{opacity:.4}
 .fact .v{color:var(--muted)}.fact .brand{color:var(--brand)}
 .top{align-items:flex-start}.top.go::after{align-self:center}.keep{flex:none;white-space:nowrap}
 .empty{text-align:center;padding:18vh 24px;color:var(--muted)}.empty b{display:block;color:var(--text);font-size:1.2em;margin-bottom:6px}
+.icon{flex:none;align-self:flex-start;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:16px;line-height:1;color:var(--tone);background:color-mix(in srgb,var(--tone) 16%,transparent)}
+.t-good{--tone:var(--good)}.t-watch{--tone:var(--watch)}.t-brand{--tone:var(--brand)}.t-muted{--tone:var(--muted)}
+.kind{display:flex;align-items:center;gap:10px}.kind .icon{align-self:center;width:28px;height:28px;font-size:14px}.kind .m{margin-left:auto}
+.head .ship{font-size:1.3em;font-weight:700;margin-top:12px}
+.was{color:var(--muted);text-decoration:line-through;font-size:.6em;font-weight:400;margin-right:8px}
+.badge{display:inline-block;margin-top:6px;padding:5px 10px;border-radius:8px;font-size:.88em;font-weight:600;color:var(--tone);background:color-mix(in srgb,var(--tone) 14%,transparent)}
+.main{display:block;width:100%;min-height:50px;margin-top:16px;border:0;border-radius:12px;font:inherit;font-weight:600;color:var(--card);background:var(--brand)}.main:active{opacity:.7}
+.tip{border-left:4px solid var(--tone);padding:13px 16px}.tip b{display:block;color:var(--tone);margin-bottom:3px}
+.note{padding:12px 16px}.note p{margin:0}.note p+p{margin-top:10px}
 svg{display:block;width:100%;touch-action:pan-y}svg text{font-size:11px;fill:var(--muted)}
 </style></head><body><main id="main"></main>
 <script>
@@ -250,12 +259,120 @@ function cruisePage() {
   ].join("");
 }
 
+// ---- updates: the tracker's emails, which reach the app as plain text (emails.py in the tracker). Known parts are laid out;
+// a line it doesn't know is shown as it is, so nothing gets lost.
+
+const KINDS = {"PRICE DROP": ["↓", "good"], "BACK ON SALE": ["✓", "good"], "UPGRADE IDEA": ["↑", "good"], "NOW WATCHING": ["✓", "brand"], "DAILY PRICE": ["$", "brand"],
+               "SOLD OUT FOR NOW": ["–", "watch"], "CHECK YOUR CRUISE": ["!", "watch"], "HEADS UP": ["!", "watch"], "BOOKING IMPORT": ["+", "brand"]};
+const kindOf = u => KINDS[u.label] || ["i", "muted"];
+const PRICE = "(?:about )?[A-Z]{0,3}[$€£][\\d,]+(?:\\.\\d+)?";
+const onlyPrices = new RegExp(`^(${PRICE})(?: (${PRICE}))?$`), value = new RegExp(`^(?:(?:up |down )?${PRICE}(?: [A-Z][a-z]{2} \\d+)?|no change|[A-Z][a-z]{2} \\d+, \\d{4}.*)$`);
+const tableRow = new RegExp(`^(.+?) (${PRICE}|Sold out)(?: (your .+|same price|.*less|[+−]${PRICE}))?$`);
+const OWN = / ?(your cabin type|what we track for you)$/;
+
+function readUpdate(u) {
+  const names = u.links.map(l => l.name), out = {bits: [], lead: [], tips: [], parts: [], notes: []};
+  const L = u.text.split("\n").map(l => l.replace(/ +([.,])/g, "$1").trim()).filter(l => !names.includes(l) && !/^Email: https:/.test(l));
+  let i = 0, part = null;
+  const open = (title, kind) => out.parts.push(part = {title, kind, rows: [], foot: ""});
+  while (L[i] === "") i++;
+  if (/^[A-Z][a-z]{2}, [A-Z][a-z]{2} \d/.test(L[i + 1] || "")) { out.ship = L[i]; out.bits = L[i + 1].split(" · "); i += 2; }
+  for (; i < L.length; i++) {
+    const l = L[i], next = L[i + 1] || "", row = l.match(tableRow), table = part?.kind === "table";
+    if (!l) continue;
+    if (!out.price && / whole cabin/.test(l) && (onlyPrices.test(next) || next === "No price today")) {
+      const m = next.match(onlyPrices);
+      out.caption = l; out.price = m ? m[2] || m[1] : next; out.was = m && m[2] ? m[1] : "";
+      i++;
+      if (L[i + 1]) out.badge = L[++i];
+    } else if (/^Price history · /.test(l)) {
+      open(l, "facts");
+      if (!L[i + 1]) i++;
+      if (/ Today /.test(L[i + 1] || "")) i++;
+    } else if (/^(What to do|Worth a look|Upgrade idea|.{3,40} is cheaper today): /.test(l) || /^(Prices can change quickly|Royal Caribbean's cheapest balcony today is)/.test(l)) {
+      const m = l.match(/^([^:.]{3,50}): (.*)$/);
+      out.tips.push(m ? [m[1], cap(m[2])] : ["", l]);
+    } else if (/^[A-Z][A-Z ,'()]{5,}/.test(l) && next.startsWith("•")) open(cap(l.toLowerCase()), "items");
+    else if (part?.kind === "items" && l.startsWith("•")) part.rows.push({text: l.slice(1).trim(), more: []});
+    else if (part?.kind === "items" && l.startsWith("→")) part.rows.at(-1).more.push(l.slice(1).trim());
+    else if (/ today( · total for .*)?$/.test(l) && !row && !onlyPrices.test(next)) open(l, "table");
+    else if (table && (row || onlyPrices.test(next))) {
+      let name = row ? row[1] : l, side = row ? row[3] || "" : "";
+      const total = row ? row[2] : next, own = OWN.test(name) || OWN.test(side);
+      if (!row) i++;
+      name = name.replace(OWN, "");
+      if (OWN.test(side)) side = "";
+      const code = name.match(/^(.*?) (GTY|from)? ?([A-Z0-9]{2,3})$/);
+      part.rows.push({name: code ? code[1] : name, code: code ? [code[2] === "GTY" ? "they pick the cabin" : code[2] === "from" ? "from" : "", code[3]].filter(Boolean).reverse().join(" · ").replace(/^(\w+) · from$/, "from $1") : "", total, side, own});
+    } else if (l.length < 45 && !/[.:!?]$/.test(l) && value.test(next)) {
+      if (part?.kind !== "facts") open("", "facts");
+      part.rows.push([l, next]); i++;
+    } else if (part && part.rows.length && part.kind !== "items" && !part.foot && (/^Today is /.test(l) || /^Each price is /.test(l))) part.foot = l;
+    else if (part?.kind === "items" && L[i - 1]) part.rows.at(-1).how = l;
+    else { (out.parts.length ? out.notes : out.lead).push(l); part = null; }
+  }
+  return out;
+}
+
+const badgeTone = (u, t) => /^up |no change/i.test(t) ? (/^up /i.test(t) ? "watch" : "muted") : / less|down |new low|target|back on sale|same as|only /i.test(t) ? "good" : kindOf(u)[1];
+const icon = u => `<div class="icon t-${kindOf(u)[1]}" aria-hidden="true">${kindOf(u)[0]}</div>`;
+const plain = t => t.replace(/ — [^—]*$/, "").replace(/ · [^·]*#\s?\w+/g, "").replace(/^[^:]{3,30}: /, "");
+
+function updateRow(u) {
+  const d = readUpdate(u), sail = (d.bits[0] || "").replace(/^\w+, /, ""), tone = badgeTone(u, d.badge || ""), price = onlyPrices.test(d.price || "");
+  return `<button class="r go top" ${press(() => app("push", {update: u.id}))}>${icon(u)}<div class="l"><div class="s b" style="color:var(--${kindOf(u)[1]})">${esc(u.kind)}</div>
+    <div class="b">${esc(d.ship || cap(plain(u.title)))}</div>${sail ? `<div class="s m">${esc(sail)}</div>` : ""}${d.badge ? `<div class="s" style="color:var(--${tone})">${esc(d.badge)}</div>` : ""}</div>
+    <div class="v keep"><div class="s m">${esc(u.time)}</div>${price ? `<div class="b">${esc(d.price)}</div>` : ""}</div></button>`;
+}
+
+function updatesPage() {
+  if (!S.updates.length) return S.loading ? `<div class="empty">Reading the updates…</div>` : S.error ? "" : `<div class="empty"><b>No updates yet</b>${S.phone
+    ? "Price drops and other news from the tracker show up here." : "Turn on phone alerts in Settings to get the tracker's news here instead of by email."}</div>`;
+  const days = [...new Set(S.updates.map(u => u.day))], n = d => -until(d);
+  return (S.phone ? "" : `<p class="foot" style="margin:0 16px">New updates are going to your email. Change that in Settings, under Phone alerts.</p>`) +
+    days.map(d => section(n(d) === 0 ? "Today" : n(d) === 1 ? "Yesterday" : day(d, {weekday: "long", month: "short", day: "numeric"}), S.updates.filter(u => u.day === d).map(updateRow))).join("");
+}
+
+const words = list => list.length ? `<div class="card note s">${list.map(n => `<p>${esc(n)}</p>`).join("")}</div>` : "";
+
+function partOf(p) {
+  if (p.kind === "facts") return section(p.title.replace(/ · whole cabin/, ""), p.rows.map(([n, v]) => fact(n, cap(v))), p.foot);
+  if (p.kind === "items") return section(p.title, p.rows.map(x => {
+    const [what, ...rest] = x.text.replace(/ \((row \d+[^)]*|[^)]*alerts to[^)]*)\)$/, "").split(" · ");
+    return `<div class="r"><div class="l"><div class="b">${esc(what.replace(/^\[\w+\] /, ""))}</div>${rest.length ? `<div class="s m">${esc(rest.join(" · "))}</div>` : ""}${x.more.map(m => `<div class="s watch">${esc(m)}</div>`).join("")}${x.how ? `<div class="s m">Answer: ${esc(x.how)}</div>` : ""}</div></div>`;
+  }), "");
+  const [title, whom] = p.title.split(" · total for ");
+  return section(title, p.rows.map(x => `<div class="r ${x.own ? "own" : ""}"><div class="l"><div class="${x.own ? "b" : ""}">${esc(typeName(x.name))}</div>${x.code ? `<div class="f m">${esc(x.code)}</div>` : ""}${x.own ? `<div class="f b brand">Your room type</div>` : ""}</div>
+    <div class="v keep"><div class="${x.total === "Sold out" ? "m" : "b"}">${esc(x.total)}</div>${x.side ? `<div class="f ${/less$/.test(x.side) ? "good" : "m"}">${esc(x.side)}</div>` : ""}</div></div>`),
+    [whom && `Whole cabin, for ${whom}.`, p.foot].filter(Boolean).join(" "));
+}
+
+function updatePage() {
+  const u = S.updates[0], c = S.cruises[0];
+  if (!u) return `<div class="empty">This update isn't here anymore.</div>`;
+  const d = readUpdate(u), res = d.bits.find(b => /^Res #/.test(b)), sub = d.bits.filter(b => b !== res), tone = badgeTone(u, d.badge || "");
+  const guest = c && c.guest;
+  return [
+    `<div class="card head"><div class="kind">${icon(u)}<div class="b" style="color:var(--${kindOf(u)[1]})">${esc(u.kind)}</div><div class="s m">${esc(u.time)}</div></div>
+      <div class="ship">${esc(d.ship || cap(plain(u.title)))}</div>${sub.length ? `<div class="s">${esc(sub[0])}</div><div class="s m">${esc(sub.slice(1).join(" · "))}</div>` : ""}
+      ${guest || res ? `<div class="s m">${esc([guest, res && res.replace("Res ", "Reservation ")].filter(Boolean).join(" · "))}</div>` : ""}
+      ${d.price ? `<div class="s m" style="margin-top:14px">${esc(d.caption)}</div><div class="price">${d.was ? `<span class="was">${esc(d.was)}</span>` : ""}${esc(d.price)}</div>` : ""}
+      ${d.badge ? `<div class="badge t-${tone}">${esc(d.badge)}</div>` : ""}</div>`,
+    c ? `<button class="main" ${press(() => app("push", {row: c.row}))}>Open this cruise</button>` : "",
+    words(d.lead),
+    ...d.tips.map(([t, x]) => `<div class="card tip t-${kindOf(u)[1]}">${t ? `<b>${esc(t)}</b>` : ""}${esc(x)}</div>`),
+    ...d.parts.map(partOf),
+    words(d.notes),
+    section("", u.links.map(l => action(l.name, () => app("safari", {url: l.url})))),
+  ].join("");
+}
+
 // ----
 
 function draw(state) {
   S = state;
   acts.length = 0;
-  const page = {list: listPage, finished: finishedPage, cruise: cruisePage}[S.screen];
+  const page = {list: listPage, finished: finishedPage, cruise: cruisePage, updates: updatesPage, update: updatePage}[S.screen];
   document.getElementById("main").innerHTML = (S.error ? `<div class="card"><div class="r watch">${esc(S.error)}</div></div>` : "") + page();
   if (S.screen === "cruise" && S.cruises[0]) drawChart(S.cruises[0]);
   return true;

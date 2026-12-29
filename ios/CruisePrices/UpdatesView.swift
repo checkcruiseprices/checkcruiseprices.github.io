@@ -1,93 +1,49 @@
 import SwiftUI
 
 /// What the tracker used to email: drops, daily prices, sailings that went off sale, what the importer did.
+/// CruisePages.html draws the list and each update; the screens they open are the app's.
 struct UpdatesView: View {
     @EnvironmentObject var store: Store
-    @State private var path: [Update] = []
-
-    private struct DayGroup: Identifiable { let id: String; let items: [Update] }
-
-    private var days: [DayGroup] {
-        Dictionary(grouping: store.updates?.updates ?? [], by: \.day).sorted { $0.key > $1.key }
-            .map { DayGroup(id: $0.key, items: $0.value.sorted { $0.at > $1.at }) }
-    }
+    @State private var path = NavigationPath()          // holds updates and the cruises opened from them
 
     var body: some View {
         NavigationStack(path: $path) {
-            List {
-                if let e = store.updatesError { Label(e, systemImage: "exclamationmark.triangle").foregroundStyle(Color.watch) }
-                if let u = store.updates, !u.phone, !u.updates.isEmpty {
-                    Section { } footer: { Text("New updates are going to your email. Change that in Settings, under Phone alerts.") }
+            page("updates", store.updates?.updates ?? [])
+                .navigationTitle("Updates")
+                .navigationBarTitleDisplayMode(.inline)
+                .navigationDestination(for: Update.self) { u in
+                    page("update", [u]).navigationTitle(Day.heading(u.day)).navigationBarTitleDisplayMode(.inline)
                 }
-                ForEach(days) { d in
-                    Section(Day.heading(d.id)) {
-                        ForEach(d.items) { u in NavigationLink(value: u) { row(u) } }
-                    }
-                }
-            }
-            .readable()
-            .overlay {
-                if let u = store.updates {
-                    if u.updates.isEmpty {
-                        ContentUnavailableView("No updates yet", systemImage: "bell",
-                            description: Text(u.phone ? "Price drops and other news from the tracker show up here."
-                                                      : "Turn on phone alerts in Settings to get the tracker's news here instead of by email."))
-                    }
-                } else if store.updatesError == nil { ProgressView() }
-            }
-            .navigationTitle("Updates")
-            .navigationDestination(for: Update.self) { UpdateView(update: $0) }
-            .navigationDestination(for: Int.self) { CruiseDetailView(row: $0) }
-            .refreshable { await store.refreshUpdates() }
-            .onAppear { store.markUpdatesRead() }
-            .onChange(of: store.updates?.updates.first?.id) { store.markUpdatesRead() }
+                .navigationDestination(for: Int.self) { CruiseDetailView(row: $0) }
+                .onAppear { store.markUpdatesRead() }
+                .onChange(of: store.updates?.updates.first?.id) { store.markUpdatesRead() }
         }
         #if DEBUG
-        .onAppear { if CommandLine.arguments.contains("update"), let u = store.updates?.updates.first { path = [u] } }
+        .onAppear {
+            let a = CommandLine.arguments
+            if a.contains("update"), path.isEmpty, let u = store.updates?.updates.first {
+                path.append(u)
+                if a.contains("opened") { path.append(u.row) }
+            }
+        }
         #endif
     }
 
-    private func row(_ u: Update) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            HStack {
-                Text(u.kind).foregroundStyle(u.good ? Color.good : .secondary)
-                Spacer()
-                Text(u.time).foregroundStyle(.secondary)
-            }
-            .font(.subheadline)
-            Text(u.title)
-        }
+    private func page(_ name: String, _ list: [Update]) -> some View {
+        PageView(state: store.updatesPage(name, list), ask: ask) { await store.refreshUpdates() }
+            .ignoresSafeArea(.container, edges: .bottom)
     }
-}
 
-struct UpdateView: View {
-    @EnvironmentObject var store: Store
-    let update: Update
-
-    var body: some View {
-        List {
-            Section {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("\(update.kind), \(update.time)").font(.subheadline).foregroundStyle(update.good ? Color.good : .secondary)
-                    Text(update.title).font(.title3.bold())
-                }
-                .padding(.vertical, 4)
-            }
-            if store.cruises.contains(where: { $0.row == update.row }) {
-                Section { NavigationLink("Open this cruise", value: update.row) }
-            }
-            Section { Text(update.text).textSelection(.enabled) }
-            if !update.links.isEmpty {
-                Section {
-                    ForEach(update.links, id: \.self) { l in
-                        if let url = URL(string: l.url) { Link(l.name, destination: url) }
-                    }
-                }
-            }
+    private func ask(_ a: PageAsk) {
+        let all = store.updates?.updates ?? []
+        switch a.op {
+        case "push":
+            if let row = a.more["row"] as? Int, store.cruises.contains(where: { $0.row == row }) { path.append(row) }
+            else if let u = all.first(where: { $0.id == a["update"] }) { path.append(u) }
+        case "safari":         // only a link the tracker sent with an update
+            if all.contains(where: { $0.links.contains { $0.url == a["url"] } }), let u = URL(string: a["url"]), u.scheme == "https" { UIApplication.shared.open(u) }
+        default: break
         }
-        .readable()
-        .navigationTitle(Day.heading(update.day))
-        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
