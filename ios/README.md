@@ -15,7 +15,7 @@ test files, screenshots or pull request text. The tracker, its data and its emai
   letterhead (`letterhead.enc`) is encrypted; the bridge gives a signed-in phone the key.
 - **Quote changes without an app update**: since 1.13 the app loads the newest `CruisePrices/QuoteWeb.json` from this public site, so merging a
   rebuilt one publishes it. Raise `needs` in `make_quote.py` when it relies on something new in the app itself.
-- **Cruises list and a cruise's page** (`CruisePrices/CruisePages.html`, since 1.15): one web page the app draws with. The app hands it the
+- **Cruises list, a cruise's page (since 1.15) and Updates (since 1.17)** (`CruisePrices/CruisePages.html`): one web page the app draws with. The app hands it the
   cruises on the phone; it can't load or send anything itself, and can only ask for what `CruiseDetailView.ask` allows. Merging a change
   publishes it to phones within minutes, with no app update: raise `made` each time, and `needs` when it relies on something new in the app.
 - **Ship lists**: `python3 ios/make_catalog.py <tracker folder>` after a fleet refresh.

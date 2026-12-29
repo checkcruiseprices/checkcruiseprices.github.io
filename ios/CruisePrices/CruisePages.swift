@@ -1,7 +1,7 @@
 import SwiftUI
 import WebKit
 
-/// The Cruises list and a cruise's page are drawn by CruisePages.html: the copy in the app, or a newer one from the public site.
+/// The Cruises list, a cruise's page and the updates are drawn by CruisePages.html: the copy in the app, or a newer one from the public site.
 /// So a change to how they look needs no app update. The page only draws. It gets the cruises from the app, can't load or send
 /// anything itself, and asks the app to do things (PageAsk).
 @MainActor
@@ -170,6 +170,17 @@ extension Store {
         if let error { s["error"] = error }
         if let n = KeyDate.coming(cruises).first { s["next"] = ["name": n.name, "date": n.date] }
         if let updated, Date().timeIntervalSince(updated) > 3600 { s["stale"] = updated.formatted(.relative(presentation: .named)) }
+        return s
+    }
+
+    /// The same for the updates list, or for one update with its cruise
+    func updatesPage(_ screen: String, _ list: [Update]) -> [String: Any] {
+        var s = page(screen, screen == "update" ? cruises.filter { $0.row == list.first?.row } : [])
+        s["updates"] = list.map { u in ["id": u.id, "day": u.day, "time": u.time, "label": u.label, "kind": u.kind, "title": u.title, "text": u.text, "row": u.row,
+                                        "links": u.links.map { ["name": $0.name, "url": $0.url] }] as [String: Any] }
+        s["phone"] = updates?.phone ?? true
+        s["loading"] = updates == nil && updatesError == nil
+        s["error"] = updatesError
         return s
     }
 }

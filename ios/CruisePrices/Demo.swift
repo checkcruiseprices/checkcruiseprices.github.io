@@ -82,7 +82,7 @@ enum Demo {
         }
         return UpdateList(phone: true, updates: [
             Update(id: "1", at: at(0, 0, 5), label: "PRICE DROP", title: "Price drop: $251.50 less than you paid — Allure of the Seas · Jul 11 · Royal Caribbean #1234567",
-                   text: "Allure of the Seas\nSun, Jul 11, 2027 · Balcony (XB) · 2 adults\n\nNew price · whole cabin\n$2,448.50 $2,388.50\n$251.50 less than you paid\n\nWhat to do: ask the cruise line to reprice this booking before final payment.",
+                   text: "Allure of the Seas\nSun, Jul 11, 2027 · Balcony (XB) · 2 adults · Res #1234567\n\nNew price · whole cabin\n$2,700.00 $2,448.50\n$251.50 less than you paid\n\nPer person\n$1,224.25\nLowest we've seen\n$2,448.50\n\nWhat to do: ask the cruise line to reprice this booking before final payment.\n\nEvery cabin type today · total for 2 adults\nInterior GTY ZI $1,702 −$746.50\nBalcony GTY XB $2,448.50 your cabin type\nSuite from GS $3,310 +$861.50",
                    row: 100001, links: []),
             Update(id: "2", at: at(0, 0, 4), label: "DAILY PRICE", title: "Today's price: Icon of the Seas · Jul 11 — $4,980", text: "Icon of the Seas\n\n$4,980", row: 100004, links: []),
             Update(id: "3", at: at(1, 14, 25), label: "BOOKING IMPORT", title: "Tracker email import: 2 done, 1 needs you", text: "IMPORTED (NEW)", row: 0, links: []),
