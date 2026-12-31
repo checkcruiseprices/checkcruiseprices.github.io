@@ -14,6 +14,7 @@ final class Store: ObservableObject {
     @Published var questionsError: String?
     @Published var updates: UpdateList?
     @Published var updatesError: String?
+    @Published var goTo: String?                // a tab another screen asks for
     @Published var rooms: [RoomCheck] = []
     @Published private var readUpTo = UserDefaults.standard.string(forKey: "updatesRead") ?? ""      // the newest one seen
     private(set) var demo = false
@@ -93,6 +94,17 @@ final class Store: ObservableObject {
             if (error as? APIError)?.signedOut == true { fail(error) }
             questionsError = error.localizedDescription
         }
+    }
+
+    /// Leaves an answer for the importer's next run. The list that comes back has it.
+    func answer(_ code: String, _ text: String) async throws {
+        if demo, let q = questions {
+            questions = QuestionList(questions: q.questions.map { $0.code == code ? Question(code: $0.code, what: $0.what, why: $0.why, how: $0.how, link: $0.link, answered: text) : $0 },
+                                     subject: q.subject, to: q.to, from: q.from, direct: true)
+            return
+        }
+        questions = try await guarded { try API.decode(QuestionList.self, try await API.call("answer", ["code": code, "text": text])) }
+        questionsError = nil
     }
 
     func refreshUpdates() async {

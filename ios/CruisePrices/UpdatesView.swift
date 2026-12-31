@@ -40,6 +40,7 @@ struct UpdatesView: View {
         case "push":
             if let row = a.more["row"] as? Int, store.cruises.contains(where: { $0.row == row }) { path.append(row) }
             else if let u = all.first(where: { $0.id == a["update"] }) { path.append(u) }
+        case "questions": store.goTo = "questions"
         case "safari":         // only a link the tracker sent with an update
             if all.contains(where: { $0.links.contains { $0.url == a["url"] } }), let u = URL(string: a["url"]), u.scheme == "https" { UIApplication.shared.open(u) }
         default: break

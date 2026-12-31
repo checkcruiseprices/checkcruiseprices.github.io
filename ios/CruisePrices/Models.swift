@@ -77,7 +77,18 @@ struct Question: Decodable, Identifiable, Hashable {
     var quickAnswers: [String] {
         if example == "import" { return ["import"] }
         if how.hasPrefix("replace") { return ["replace", "both"] }
+        if example == "balcony" { return ["interior", "ocean view", "balcony", "suite"] }
         return []
+    }
+    /// What a one-tap answer is called on its button
+    func name(_ a: String) -> String {
+        switch a {
+        case "import": return "Track it"
+        case "replace": return "Replace the old one"
+        case "both": return "Track both"
+        case "skip": return "Don't track"
+        default: return a.prefix(1).uppercased() + a.dropFirst()
+        }
     }
     /// "Royal Caribbean: Utopia of the Seas · sails Jan 8, 2027 · …" → the first part, and the rest
     var title: String { what.components(separatedBy: " · ").first ?? what }
@@ -130,6 +141,7 @@ enum Discount {
 struct QuestionList: Decodable {
     let questions: [Question]
     let subject, to, from: String
+    var direct: Bool? = nil           // answers go straight to the importer
 }
 
 extension Cruise {

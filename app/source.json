@@ -17,6 +17,15 @@
       "category": "travel",
       "versions": [
         {
+          "version": "1.18",
+          "buildVersion": "19",
+          "date": "2026-12-31",
+          "localizedDescription": "Questions: one tap answers the importer, with no email to send, and the list shows only what's still open. Updates has a shortcut to it.",
+          "downloadURL": "https://checkcruiseprices.github.io/app/CruisePrices-1.18.ipa",
+          "size": 825108,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "1.17",
           "buildVersion": "18",
           "date": "2026-12-29",
