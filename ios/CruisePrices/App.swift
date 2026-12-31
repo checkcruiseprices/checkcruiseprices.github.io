@@ -74,6 +74,7 @@ struct Root: View {
             }
         }
         .task { await load() }
+        .onChange(of: store.goTo) { _, t in if let t { tab = t; store.goTo = nil } }
         #if DEBUG
         .task {                      // screenshots of an iPad on its side
             guard CommandLine.arguments.contains("sideways") else { return }

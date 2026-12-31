@@ -3,7 +3,7 @@
 <!-- The app's Cruises list and cruise page, and since 1.17 its Updates. Merging a change to this file publishes it: phones load the newest copy from the
      public site (CruisePages.swift). Raise "made" with every change. "needs" is the lowest app build that can run it: raise it
      when the page asks the app for something new. No client data in here; the app hands it over on the phone. -->
-<meta name="made" content="2"><meta name="needs" content="16">
+<meta name="made" content="3"><meta name="needs" content="16">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>
 :root{color-scheme:light dark;--bg:#f2f2f7;--card:#fff;--text:#000;--line:#c6c6c8;--muted:#6c6c70;--faint:#c4c4c7;--brand:#0e6e7c;--good:#127845;--watch:#995900;--press:#e5e5ea}
@@ -325,11 +325,13 @@ function updateRow(u) {
     <div class="v keep"><div class="s m">${esc(u.time)}</div>${price ? `<div class="b">${esc(d.price)}</div>` : ""}</div></button>`;
 }
 
+const toAnswer = () => S.open ? card([link(S.open === 1 ? "Answer 1 question" : `Answer ${S.open} questions`, "The email importer needs you", () => app("questions"), "watch")]) : "";      // S.open: since 1.18
+
 function updatesPage() {
   if (!S.updates.length) return S.loading ? `<div class="empty">Reading the updates…</div>` : S.error ? "" : `<div class="empty"><b>No updates yet</b>${S.phone
     ? "Price drops and other news from the tracker show up here." : "Turn on phone alerts in Settings to get the tracker's news here instead of by email."}</div>`;
   const days = [...new Set(S.updates.map(u => u.day))], n = d => -until(d);
-  return (S.phone ? "" : `<p class="foot" style="margin:0 16px">New updates are going to your email. Change that in Settings, under Phone alerts.</p>`) +
+  return (S.phone ? "" : `<p class="foot" style="margin:0 16px">New updates are going to your email. Change that in Settings, under Phone alerts.</p>`) + toAnswer() +
     days.map(d => section(n(d) === 0 ? "Today" : n(d) === 1 ? "Yesterday" : day(d, {weekday: "long", month: "short", day: "numeric"}), S.updates.filter(u => u.day === d).map(updateRow))).join("");
 }
 
@@ -359,6 +361,7 @@ function updatePage() {
       ${d.price ? `<div class="s m" style="margin-top:14px">${esc(d.caption)}</div><div class="price">${d.was ? `<span class="was">${esc(d.was)}</span>` : ""}${esc(d.price)}</div>` : ""}
       ${d.badge ? `<div class="badge t-${tone}">${esc(d.badge)}</div>` : ""}</div>`,
     c ? `<button class="main" ${press(() => app("push", {row: c.row}))}>Open this cruise</button>` : "",
+    u.label === "BOOKING IMPORT" ? toAnswer() : "",
     words(d.lead),
     ...d.tips.map(([t, x]) => `<div class="card tip t-${kindOf(u)[1]}">${t ? `<b>${esc(t)}</b>` : ""}${esc(x)}</div>`),
     ...d.parts.map(partOf),

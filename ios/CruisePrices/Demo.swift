@@ -71,7 +71,7 @@ enum Demo {
                  why: "No Free at Sea perks listed on this booking", how: "import (track it as read)", link: "", answered: ""),
         Question(code: "A6", what: "Royal Caribbean: Utopia of the Seas · sails Feb 5, 2027 · Interior (4V)", why: "This is a booking offer.",
                  how: "import (once it's deposited)", link: "", answered: "skip")],
-        subject: "Re: Tracker email import: 3 need you", to: "tracker@example.com", from: "me@example.com")
+        subject: "Re: Tracker email import: 3 need you", to: "tracker@example.com", from: "me@example.com", direct: true)
 
     static let updates: UpdateList = {
         let at = { (days: Int, h: Int, m: Int) -> String in

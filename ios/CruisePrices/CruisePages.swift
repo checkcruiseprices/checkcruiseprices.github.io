@@ -179,6 +179,7 @@ extension Store {
         s["updates"] = list.map { u in ["id": u.id, "day": u.day, "time": u.time, "label": u.label, "kind": u.kind, "title": u.title, "text": u.text, "row": u.row,
                                         "links": u.links.map { ["name": $0.name, "url": $0.url] }] as [String: Any] }
         s["phone"] = updates?.phone ?? true
+        s["open"] = openQuestions               // since 1.18: the page can send him to the Questions tab
         s["loading"] = updates == nil && updatesError == nil
         s["error"] = updatesError
         return s
