@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Cruise price watch</title>
+<meta name="description" content="Already booked a cruise? A travel advisor will watch the price for free and email you if it drops.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--navy:#0b3d5c;--sea:#0e6e7c;--mint:#7fe3dd;--foam:#e3f6f4;--coral:#ff6b4a;--ink:#12303f;--soft:#47616e;--line:#b9cdd4}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;color-scheme:light;background:#fff;color:var(--ink);font:17px/1.55 Figtree,"Segoe UI",Helvetica,Arial,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(36px,5vw,68px);padding-inline:max(5vw,16px)}
+.in{max-width:1080px;margin:auto}
+h1,h2,h3{line-height:1.08;margin:0;font-weight:800;text-wrap:balance}
+h1{font-size:clamp(34px,5.4vw,52px);letter-spacing:-.02em}h2{font-size:clamp(27px,3.4vw,36px);letter-spacing:-.01em}h3{font-size:20px}
+p{margin:0;max-width:65ch}a{color:var(--sea)}[hidden]{display:none!important}
+.hero{background:linear-gradient(#bfe9ee,#eefaf8);position:relative;padding:22px max(5vw,16px) 0}
+.brand{font-weight:800;font-size:19px;color:var(--navy)}
+.hero .in{display:grid;gap:22px}
+.hero h1{color:var(--navy);max-width:15ch;margin-top:20px}.hero p{font-size:19px;max-width:44ch}
+.hero svg{display:block;width:100vw;margin-left:calc(50% - 50vw);height:auto}
+@media(min-width:860px){.hero p{max-width:29ch}.hero .txt{position:absolute;top:60px}.hero svg{margin-top:-10px}.hero .in{min-height:0}}
+.formband{background:linear-gradient(#12808d,#0c6474);padding-top:0;padding-bottom:clamp(110px,15vw,190px)}
+.sea{position:relative;color:#eaf9f9;overflow:hidden}.sea>.in{position:relative}.sea h2,.sea h3{color:#fff}
+.mid{background:linear-gradient(#0c6474,#0a4d64);padding-top:12px;padding-bottom:clamp(120px,15vw,190px)}.deep{background:linear-gradient(#0a4d64,#08344f);padding-top:12px;padding-bottom:40px}
+.life{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.life svg{position:absolute}
+.w1{animation:sway 9s ease-in-out infinite alternate}.w2{animation:sway 7s ease-in-out infinite alternate-reverse}@keyframes sway{from{transform:translateX(-60px)}to{transform:translateX(60px)}}
+@media(prefers-reduced-motion:reduce){.w1,.w2{animation:none}}
+.floor{display:block;width:100%;height:auto;background:#08344f}
+.formband h2{color:var(--navy)}form,.done{background:#fff;border-radius:16px;padding:clamp(20px,4vw,38px);display:grid;gap:26px;box-shadow:0 10px 0 #0a5662}
+fieldset{border:0;padding:0;margin:0;display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr))}
+legend{font-weight:800;font-size:22px;margin-bottom:12px;padding:0}
+.wide{grid-column:1/-1}
+label.f{display:grid;gap:5px;font-weight:600;font-size:16px;align-content:end}
+.f small,.hint{font-weight:400;color:var(--soft);font-size:14px}
+input,select{font:16px Figtree,"Segoe UI",Arial,sans-serif;color:var(--ink);background:#fff;border:1.5px solid var(--line);border-radius:9px;min-height:46px;padding:9px 12px;width:100%}
+input[type=checkbox]{width:22px;height:22px;min-height:0;margin:2px 0 0;accent-color:var(--sea);flex:none}
+:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
+.check{display:flex;gap:12px;padding:10px 0;font-size:16px}
+button{font:800 18px Figtree,"Segoe UI",Arial,sans-serif;background:var(--coral);color:#2a0d05;border:0;border-radius:10px;min-height:54px;padding:12px 26px;cursor:pointer;justify-self:start}
+button:hover{background:#ff8063}
+.move{background:var(--foam);border-radius:10px;padding:13px 16px;font-size:16px}
+.err{color:#a3200a;font-weight:600}
+.steps{display:grid;gap:28px;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));margin-top:28px}
+.steps h3{margin-bottom:8px}
+.two{display:grid;gap:clamp(24px,5vw,64px);grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))}
+details{border-bottom:1.5px solid #3c7d92;padding:4px 0}summary{cursor:pointer;font-weight:600;padding:11px 0;font-size:18px}details p{padding-bottom:14px}
+footer{background:#f0d9a8;color:#3a2c12;font-size:15px}footer p{max-width:95ch}footer p+p{margin-top:10px}footer a{color:#0a4d64}
+mark{background:#ffe08a;color:#3b2c00;padding:1px 5px;border-radius:4px}
+dl{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr);gap:7px 14px;margin:0;font-size:16px}dt{color:var(--soft)}dd{margin:0;font-weight:600;overflow-wrap:anywhere}
+.alert{border:2px dashed #d3a51c;border-radius:12px;padding:18px;display:grid;gap:14px}
+</style></head><body>
+
+<header class="hero"><div class="in">
+  <div class="txt"><div class="brand">Ships Afloat Travel</div>
+  <h1>Already booked? I'll watch the price.</h1>
+  <p style="margin-top:14px">Tell me your sailing. If the fare drops before your final payment, I'll email you what to ask for. It's free.</p></div>
+  <svg viewBox="0 0 1200 430" role="img" aria-label="A white cruise ship at sea in the morning">
+    <circle cx="1010" cy="92" r="46" fill="#ffd9a0"/>
+    <path d="M0 318Q160 262 330 300T700 292T1200 268V430H0Z" fill="#a5d9dc"/>
+    <g>
+      <path d="M470 262H1106L1062 352H520Q486 330 470 262Z" fill="#0b3d5c"/><path d="M470 262H1106L1099 277H474Z" fill="#ff6b4a"/>
+      <path d="M520 262V222H560V186H604V154H930Q972 154 992 186H1030Q1056 222 1080 262Z" fill="#fff"/>
+      <path d="M520 262V250H1072L1080 262ZM560 222V212H1044L1052 222ZM604 186V178H984L992 186Z" fill="#cfe4e9"/>
+      <path d="M690 154L704 98H768L776 154Z" fill="#ff6b4a"/><path d="M740 98H768L776 154H748Z" fill="#d94f31"/><path d="M702 106L704 98H768L769 106Z" fill="#0b3d5c"/>
+      <path d="M940 154Q966 156 984 178H936Z" fill="#0e6e7c"/><path d="M850 154V108M842 114H858M838 124H862M834 134H866" stroke="#0b3d5c" stroke-width="5"/>
+      <g id="win" fill="#0e6e7c"></g>
+      <g fill="#ffb03a"><path d="M620 226h44v10h-44zM700 226h44v10h-44zM780 226h44v10h-44zM860 226h44v10h-44z"/></g>
+    </g>
+    <g class="w1"><path d="M-200 350Q-100 328 0 348T200 348T400 348T600 348T800 348T1000 348T1200 348T1400 348V440H-200Z" fill="#2aa3ad"/><path d="M-200 350Q-100 328 0 348T200 348T400 348T600 348T800 348T1000 348T1200 348T1400 348" fill="none" stroke="#e9fbfa" stroke-width="5"/></g>
+    <g class="w2"><path d="M-200 390Q-100 368 0 388T200 388T400 388T600 388T800 388T1000 388T1200 388T1400 388V440H-200Z" fill="#12808d"/><path d="M-200 390Q-100 368 0 388T200 388T400 388T600 388T800 388T1000 388T1200 388T1400 388" fill="none" stroke="#7fe3dd" stroke-width="3"/></g>
+    <path d="M452 358Q490 336 530 354M1062 356Q1100 340 1150 352" stroke="#fff" stroke-width="7" fill="none" stroke-linecap="round"/><g fill="none" stroke="#0b3d5c" stroke-width="3.5" stroke-linecap="round"><path d="M560 70q13-13 24 0q11-13 24 0M850 44q10-10 18 0q8-10 18 0M1096 176q9-9 16 0q7-9 16 0"/></g>
+  </svg>
+</div></header>
+
+<section class="band sea formband"><div class="life" aria-hidden="true"><svg viewBox="0 0 90 44" style="left:7%;bottom:34px;width:84px;transform:scaleX(1)"><path d="M4 6Q18 20 22 22Q18 26 4 39Q10 22 4 6Z" fill="#ff8a5c"/><path d="M18 22Q42-6 84 22Q42 50 18 22Z" fill="#ff8a5c"/><path d="M40 8Q54 22 40 37Q52 36 58 22Q53 9 40 8Z" fill="#fff" opacity=".55"/><circle cx="71" cy="19" r="3" fill="#08344f"/></svg><svg viewBox="0 0 90 44" style="left:19%;bottom:86px;width:46px;transform:scaleX(1)"><path d="M4 6Q18 20 22 22Q18 26 4 39Q10 22 4 6Z" fill="#ffc04d"/><path d="M18 22Q42-6 84 22Q42 50 18 22Z" fill="#ffc04d"/><path d="M40 8Q54 22 40 37Q52 36 58 22Q53 9 40 8Z" fill="#fff" opacity=".55"/><circle cx="71" cy="19" r="3" fill="#08344f"/></svg><svg viewBox="0 0 90 44" style="left:27%;bottom:30px;width:38px;transform:scaleX(1)"><path d="M4 6Q18 20 22 22Q18 26 4 39Q10 22 4 6Z" fill="#ffc04d"/><path d="M18 22Q42-6 84 22Q42 50 18 22Z" fill="#ffc04d"/><path d="M40 8Q54 22 40 37Q52 36 58 22Q53 9 40 8Z" fill="#fff" opacity=".55"/><circle cx="71" cy="19" r="3" fill="#08344f"/></svg><svg viewBox="0 0 40 90" style="left:52%;bottom:20px;width:34px"><g fill="none" stroke="#bff3ef" stroke-width="2" opacity=".75"><circle cx="20" cy="76" r="9"/><circle cx="10" cy="48" r="6"/><circle cx="26" cy="28" r="4"/><circle cx="18" cy="8" r="3"/></g></svg><svg viewBox="0 0 90 44" style="right:9%;bottom:40px;width:66px;transform:scaleX(-1)"><path d="M4 6Q18 20 22 22Q18 26 4 39Q10 22 4 6Z" fill="#7fe3dd"/><path d="M18 22Q42-6 84 22Q42 50 18 22Z" fill="#7fe3dd"/><path d="M40 8Q54 22 40 37Q52 36 58 22Q53 9 40 8Z" fill="#fff" opacity=".55"/><circle cx="71" cy="19" r="3" fill="#08344f"/></svg><svg viewBox="0 0 90 44" style="right:22%;bottom:84px;width:40px;transform:scaleX(-1)"><path d="M4 6Q18 20 22 22Q18 26 4 39Q10 22 4 6Z" fill="#7fe3dd"/><path d="M18 22Q42-6 84 22Q42 50 18 22Z" fill="#7fe3dd"/><path d="M40 8Q54 22 40 37Q52 36 58 22Q53 9 40 8Z" fill="#fff" opacity=".55"/><circle cx="71" cy="19" r="3" fill="#08344f"/></svg></div><div class="in" style="color:var(--ink)">
+<form id="f" novalidate>
+  <fieldset><legend>Your cruise</legend>
+    <label class="f">Cruise line<select id="line" required><option value="">Choose one</option></select></label>
+    <label class="f" id="shipWrap">Ship<select id="ship"><option value="">Choose the line first</option></select></label>
+    <label class="f" id="shipTextWrap" hidden>Ship<input id="shipText" autocomplete="off"></label>
+    <label class="f">Sail date<input id="sail" type="date" required></label>
+    <label class="f">Cabin type<select id="cabin" required><option value="">Choose one</option><option>Inside</option><option>Ocean view</option><option>Balcony</option><option>Suite</option><option>Not sure</option></select></label>
+    <label class="f">Guests in the cabin<select id="guests"><option>1</option><option selected>2</option><option>3</option><option>4</option><option>5 or more</option></select></label>
+    <label class="f">Total price <small>Optional. Fare plus taxes, whole cabin</small><input id="paid" inputmode="decimal" placeholder="$" autocomplete="off"></label>
+    <label class="f">Who did you book with?<select id="who" required><option value="">Choose one</option><option value="direct">The cruise line</option><option value="advisor">A travel advisor</option><option value="online">A travel website or store</option><option value="none">I haven't booked yet</option></select></label>
+    <label class="f" id="bookedWrap" hidden>Date you booked <small>Optional</small><input id="booked" type="date"></label>
+    <p class="move wide" id="move" hidden aria-live="polite"></p>
+  </fieldset>
+  <fieldset><legend>Where to reach you</legend>
+    <label class="f">First name<input id="first" autocomplete="given-name" required></label>
+    <label class="f">Email<input id="email" type="email" autocomplete="email" required></label>
+    <label class="f">Phone <small>Optional</small><input id="phone" type="tel" autocomplete="tel"></label>
+    <label class="f">How did you find this page?<select id="source"><option value="">Choose one</option><option>A friend or family member</option><option>Facebook</option><option>Instagram</option><option>A cruise group or forum</option><option>I've cruised with Justin</option><option>Web search</option><option>Somewhere else</option></select></label>
+    <div class="wide">
+      <label class="check"><input type="checkbox" id="quote"><span>I'm thinking about another cruise. Please send me a free quote.</span></label>
+      <label class="check"><input type="checkbox" id="news"><span>Email me cruise deals from Ships Afloat Travel too. I can unsubscribe any time.</span></label>
+    </div>
+  </fieldset>
+  <div style="position:absolute;left:-9999px" aria-hidden="true"><label>Website<input id="website" tabindex="-1" autocomplete="off"></label></div>
+  <p class="err" id="err" role="alert" hidden></p>
+  <div style="display:grid;gap:12px"><button id="go">Watch my price</button>
+  <p class="hint">You'll get emails about this sailing's price. You'll only get deals or a quote if you ticked those boxes. Please don't enter booking numbers or card details.</p></div>
+</form>
+<div class="done" id="done" hidden tabindex="-1"></div>
+</div></section>
+
+<section class="band sea mid"><div class="life" aria-hidden="true"><svg viewBox="0 0 200 120" style="right:9%;bottom:14px;width:clamp(120px,15vw,180px)"><path d="M70 74Q44 104 22 108Q34 82 58 62ZM132 78Q138 108 122 118Q104 104 108 80ZM62 48Q40 34 20 40Q36 58 60 60Z" fill="#6fbf8f"/><path d="M146 52Q176 32 190 48Q194 64 172 68Q156 70 146 66Z" fill="#83d3a2"/><circle cx="177" cy="50" r="3" fill="#08344f"/><path d="M48 66Q66 22 108 26Q146 32 152 62Q128 86 92 86Q62 84 48 66Z" fill="#2f8f6b"/><path d="M82 40L108 38L120 54L106 70L80 70L70 54ZM108 38L118 29M120 54L148 56M106 70L114 84M80 70L74 82M70 54L52 60M82 40L78 31" fill="none" stroke="#a9e3c1" stroke-width="3"/></svg><svg viewBox="0 0 40 90" style="left:12%;bottom:26px;width:30px"><g fill="none" stroke="#bff3ef" stroke-width="2" opacity=".75"><circle cx="20" cy="76" r="9"/><circle cx="10" cy="48" r="6"/><circle cx="26" cy="28" r="4"/><circle cx="18" cy="8" r="3"/></g></svg><svg viewBox="0 0 90 44" style="left:34%;bottom:46px;width:44px;transform:scaleX(1)"><path d="M4 6Q18 20 22 22Q18 26 4 39Q10 22 4 6Z" fill="#ffc04d"/><path d="M18 22Q42-6 84 22Q42 50 18 22Z" fill="#ffc04d"/><path d="M40 8Q54 22 40 37Q52 36 58 22Q53 9 40 8Z" fill="#fff" opacity=".55"/><circle cx="71" cy="19" r="3" fill="#08344f"/></svg><svg viewBox="0 0 90 44" style="left:41%;bottom:84px;width:30px;transform:scaleX(1)"><path d="M4 6Q18 20 22 22Q18 26 4 39Q10 22 4 6Z" fill="#ffc04d"/><path d="M18 22Q42-6 84 22Q42 50 18 22Z" fill="#ffc04d"/><path d="M40 8Q54 22 40 37Q52 36 58 22Q53 9 40 8Z" fill="#fff" opacity=".55"/><circle cx="71" cy="19" r="3" fill="#08344f"/></svg></div><div class="in"><h2>How it works</h2><div class="steps">
+  <div><h3>I check the price</h3><p>Once when you sign up, about once a month after that, and again shortly before final payment is usually due.</p></div>
+  <div><h3>You hear from me if it drops</h3><p>The email gives the new price, what it includes, and who to contact about it.</p></div>
+  <div><h3>You ask for the lower fare</h3><p>Before final payment, many bookings can be repriced or given onboard credit. It depends on the line, your fare and what's still available, so it isn't guaranteed.</p></div>
+</div></div></section>
+
+<section class="band sea deep"><div class="in two">
+  <div style="display:grid;gap:14px;align-content:start"><h2>Why it's free</h2>
+    <p>I'm Justin Evans, a cruise advisor. Cruise lines pay me a commission when I book a trip, so watching your price is how I'd like to earn a chance at your next one.</p>
+    <p>You never have to book with me.</p></div>
+  <div>
+    <details><summary>Can you reprice my booking for me?</summary><p>Only if I'm the advisor on it. Otherwise I'll tell you what to ask for, and you or your own advisor make the call.</p></details>
+    <details><summary>Can I move my booking to you?</summary><p>Sometimes. If you booked with the cruise line, many lines allow a move for a few weeks after booking, before it's paid in full. The cruise line has the final say.</p></details>
+    <details><summary>I already have a travel advisor.</summary><p>Great, stay with them. I'll send you the price, and they can ask for it.</p></details>
+    <details><summary>What do you do with my details?</summary><p>I use them to watch your price and answer you. I don't sell them. Reply "stop" to any email and I'll end the watch and delete your details.</p></details>
+  </div>
+</div></section>
+
+<svg class="floor" viewBox="0 0 1200 250" aria-hidden="true"><path d="M0 178Q150 120 330 168T690 160T1200 150V250H0Z" fill="#0d5870"/><path d="M96 250Q74 205 96 175T100 100Q122 160 108 190T112 250Z" fill="#1f8a72"/><path d="M130 250Q108 217 130 195T134 140Q156 184 142 206T146 250Z" fill="#2aa583"/><path d="M168 250Q146 199 168 165T172 80Q194 148 180 182T184 250Z" fill="#1f8a72"/><path d="M1010 250Q988 211 1010 185T1014 120Q1036 172 1022 198T1026 250Z" fill="#2aa583"/><path d="M1050 250Q1028 198 1050 162T1054 75Q1076 145 1062 180T1066 250Z" fill="#1f8a72"/><g transform="translate(300 232) scale(1.15)" fill="none" stroke="#ff6b4a" stroke-width="13" stroke-linecap="round"><path d="M0 0V-70M0-28Q-34-34-36-72M0-40Q32-44 34-86M-36-50Q-56-54-58-74M34-60Q54-62 56-84"/></g><g transform="translate(400 236) scale(0.7)" fill="none" stroke="#ffb0a0" stroke-width="13" stroke-linecap="round"><path d="M0 0V-70M0-28Q-34-34-36-72M0-40Q32-44 34-86M-36-50Q-56-54-58-74M34-60Q54-62 56-84"/></g><g transform="translate(880 232) scale(1)" fill="none" stroke="#ff8fa8" stroke-width="13" stroke-linecap="round"><path d="M0 0V-70M0-28Q-34-34-36-72M0-40Q32-44 34-86M-36-50Q-56-54-58-74M34-60Q54-62 56-84"/></g><g transform="translate(1140 226) scale(0.75)" fill="none" stroke="#ff6b4a" stroke-width="13" stroke-linecap="round"><path d="M0 0V-70M0-28Q-34-34-36-72M0-40Q32-44 34-86M-36-50Q-56-54-58-74M34-60Q54-62 56-84"/></g><path d="M0 218Q200 186 420 212T820 208T1200 204V251H0Z" fill="#f0d9a8"/><path d="M610 196l8 17 19 2-14 13 4 19-17-10-17 10 4-19-14-13 19-2Z" fill="#ff8a5c"/><path d="M730 226a20 20 0 0 1 40 0q-20 12-40 0ZM750 206v24M738 211l8 18M762 211l-8 18" fill="#fff4dc" stroke="#cfa96a" stroke-width="2"/></svg>
+<footer class="band" style="padding-top:8px"><div class="in">
+  <p><b>Ships Afloat Travel</b>, Justin Evans, independent travel advisor hosted by OutsideAgents. <a href="mailto:shipsafloattravel@gmail.com">shipsafloattravel@gmail.com</a></p>
+  <p>9125 Philips Highway, Jacksonville, FL 32256</p>
+  <p>Travel is booked through Cruises &amp; Tours Unlimited, an independent affiliate of A.S.A.P. Cruises Inc. Fla. Seller of Travel Reg. No. ST15578. California CST 2090937-50. Washington UBID 603189022. Iowa Registered Agency 1202. Registration as a seller of travel does not constitute approval by the State of California.</p>
+  <p>This page isn't run or endorsed by any cruise line. Prices are for information and can change at any time.</p>
+</div></footer>
+
+<script>
+{
+const ENDPOINT='https://script.google.com/macros/s/AKfycbwfHfwe4AOlu7-Jld0kf3-PfUDUfwGU9aJAZxEpDrKjOzla-IFkco13Tm8Db26TsVw/exec';
+const $=i=>document.getElementById(i),FLEET={"Royal Caribbean": ["Adventure of the Seas", "Allure of the Seas", "Anthem of the Seas", "Brilliance of the Seas", "Enchantment of the Seas", "Explorer of the Seas", "Freedom of the Seas", "Grandeur of the Seas", "Harmony of the Seas", "Hero of the Seas", "Icon of the Seas", "Independence of the Seas", "Jewel of the Seas", "Legend of the Seas", "Liberty of the Seas", "Mariner of the Seas", "Navigator of the Seas", "Oasis of the Seas", "Odyssey of the Seas", "Ovation of the Seas", "Quantum of the Seas", "Radiance of the Seas", "Rhapsody of the Seas", "Serenade of the Seas", "Spectrum of the Seas", "Star of the Seas", "Symphony of the Seas", "Utopia of the Seas", "Vision of the Seas", "Voyager of the Seas", "Wonder of the Seas"], "Celebrity": ["Celebrity Apex", "Celebrity Ascent", "Celebrity Beyond", "Celebrity Boundless", "Celebrity Compass", "Celebrity Constellation", "Celebrity Eclipse", "Celebrity Edge", "Celebrity Equinox", "Celebrity Flora", "Celebrity Infinity", "Celebrity Millennium", "Celebrity Reflection", "Celebrity Roamer", "Celebrity Seeker", "Celebrity Silhouette", "Celebrity Solstice", "Celebrity Summit", "Celebrity Wanderer", "Celebrity Xcel"], "Carnival": ["Carnival Adventure", "Carnival Breeze", "Carnival Celebration", "Carnival Conquest", "Carnival Dream", "Carnival Elation", "Carnival Festivale", "Carnival Firenze", "Carnival Freedom", "Carnival Glory", "Carnival Horizon", "Carnival Jubilee", "Carnival Legend", "Carnival Liberty", "Carnival Luminosa", "Carnival Magic", "Carnival Miracle", "Carnival Panorama", "Carnival Paradise", "Carnival Pride", "Carnival Radiance", "Carnival Spirit", "Carnival Sunrise", "Carnival Sunshine", "Carnival Tropicale", "Carnival Valor", "Carnival Venezia", "Carnival Vista", "Mardi Gras"], "Norwegian": ["Norwegian Aqua", "Norwegian Aura", "Norwegian Bliss", "Norwegian Breakaway", "Norwegian Dawn", "Norwegian Encore", "Norwegian Epic", "Norwegian Escape", "Norwegian Gem", "Norwegian Getaway", "Norwegian Jade", "Norwegian Jewel", "Norwegian Joy", "Norwegian Luna", "Norwegian Pearl", "Norwegian Prima", "Norwegian Spirit", "Norwegian Star", "Norwegian Sun", "Norwegian Viva", "Pride of America"], "Princess": ["Caribbean Princess", "Coral Princess", "Crown Princess", "Diamond Princess", "Discovery Princess", "Emerald Princess", "Enchanted Princess", "Grand Princess", "Island Princess", "Majestic Princess", "Regal Princess", "Royal Princess", "Ruby Princess", "Sapphire Princess", "Sky Princess", "Star Princess", "Sun Princess"], "Holland America": ["Eurodam", "Koningsdam", "Nieuw Amsterdam", "Nieuw Statendam", "Noordam", "Oosterdam", "Rotterdam", "Volendam", "Westerdam", "Zaandam", "Zuiderdam"], "Seabourn": ["Seabourn Encore", "Seabourn Ovation", "Seabourn Pursuit", "Seabourn Quest", "Seabourn Venture"]};
+// days a direct booking can usually move to an advisor; the shorter figure where sources differ (transfers.py)
+const DAYS={"Royal Caribbean":30,"Celebrity":30,"Norwegian":14,"Carnival":90,"Princess":60,"Holland America":60,"Viking":30,"Disney":30,"Virgin Voyages":30};
+const LINES=["Royal Caribbean","Celebrity","Carnival","Norwegian","Princess","Holland America","Seabourn","Viking","Disney","MSC","Virgin Voyages","Another line"];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const day=s=>new Date(s+'T12:00'),nice=d=>d.toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'});
+$('line').insertAdjacentHTML('beforeend',LINES.map(l=>`<option>${l}</option>`).join(''));
+$('sail').min=$('booked').max=iso(new Date());
+let w='';for(const [y,a,b] of [[164,622,900],[196,580,1010],[236,540,1040]])for(let x=a;x<b;x+=20)w+=`<rect x="${x}" y="${y}" width="11" height="8" rx="2"/>`;
+$('win').innerHTML=w;
+const ships=()=>{const s=FLEET[$('line').value];$('shipWrap').hidden=!s&&!!$('line').value;$('shipTextWrap').hidden=!!s||!$('line').value;
+  $('ship').innerHTML=s?'<option value="">Choose one</option>'+s.map(x=>`<option>${esc(x)}</option>`).join(''):'<option value="">Choose the line first</option>'};
+const last=()=>{const n=DAYS[$('line').value],b=$('booked').value;if(!n||!b||$('who').value!=='direct')return null;const d=day(b);d.setDate(d.getDate()+n);return d};
+const move=()=>{const who=$('who').value,m=$('move');$('bookedWrap').hidden=who!=='direct';let t='';
+  if(who==='direct'){const d=last();if(d)t=d>=new Date(new Date().setHours(0,0,0,0))
+    ?`You may be able to move this booking to me until about ${nice(d)}, if it isn't paid in full or past final payment. Then I could ask for lower fares for you. ${$('line').value} decides.`
+    :`It's probably too late to move this booking to an advisor, but I can still watch the price and tell you what to ask for.`}
+  if(who==='advisor')t='Your advisor can ask for a lower fare for you. I\'ll send you the price to pass along.';
+  if(who==='none')t='Good timing. I can watch the price while you decide, and quote it for you if you tick the quote box below.';
+  m.textContent=t;m.hidden=!t};
+$('line').addEventListener('change',()=>{ships();move()});
+for(const i of['who','booked'])$(i).addEventListener('change',move);
+$('f').addEventListener('submit',async e=>{e.preventDefault();
+  const ship=()=>$('shipWrap').hidden?$('shipText').value.trim():$('ship').value;
+  const bad=[['line',$('line').value,'Choose your cruise line.'],[$('shipWrap').hidden?'shipText':'ship',ship(),'Tell me which ship.'],
+    ['sail',$('sail').value&&$('sail').value>=$('sail').min,'Enter a sail date that hasn\'t passed.'],['cabin',$('cabin').value,'Choose a cabin type.'],
+    ['paid',!$('paid').value.trim()||Number($('paid').value.replace(/[$,\s]/g,''))>0,'Enter the price as a number, or leave it blank.'],
+    ['who',$('who').value,'Tell me who you booked with.'],['first',$('first').value.trim(),'Enter your first name.'],
+    ['email',/^\S+@\S+\.\S+$/.test($('email').value.trim()),'Enter an email address I can reach you at.']].find(x=>!x[1]);
+  $('err').hidden=!bad;if(bad){$('err').textContent=bad[2];$(bad[0]).focus();return}
+  const d=last(),sel=i=>$(i).selectedOptions[0].text,paid=$('paid').value.replace(/[$,\s]/g,'');
+  const rows=[['Name',$('first').value.trim()],['Email',$('email').value.trim()],['Phone',$('phone').value.trim()||'Not given'],
+    ['Cruise',$('line').value+', '+ship()],['Sails',nice(day($('sail').value))],['Cabin',$('cabin').value+', '+$('guests').value+($('guests').value==='1'?' guest':' guests')],
+    ['Price',paid?'$'+Number(paid).toLocaleString('en-US'):'Not given'],['Booked with',sel('who')],
+    ['Can it move?',$('who').value==='direct'?(d?(d>=new Date()?'Maybe, until about '+nice(d):'Probably too late'):'Unknown'):$('who').value==='none'?'Not booked yet':'No, leave it with them'],
+    ['Wants a quote',$('quote').checked?'Yes':'No'],['Deal emails',$('news').checked?'Yes, agreed '+nice(new Date()):'No'],['Found you by',$('source').value||'Not given']];
+  if(ENDPOINT){const go=$('go');if(go.disabled)return;go.disabled=true;go.textContent='Sending…';let ok=false;
+    const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),30000);
+    try{const res=await fetch(ENDPOINT,{method:'POST',credentials:'omit',signal:ctl.signal,body:JSON.stringify({name:$('first').value,email:$('email').value.trim(),phone:$('phone').value,line:$('line').value,ship:ship(),
+      sail:$('sail').value,cabin:$('cabin').value,guests:$('guests').value,paid,who:sel('who'),booked:$('who').value==='direct'?$('booked').value:'',quote:$('quote').checked,news:$('news').checked,source:$('source').value,website:$('website').value})});ok=(await res.json()).ok}catch(x){}
+    clearTimeout(timer);go.disabled=false;go.textContent='Watch my price';
+    if(!ok){$('err').hidden=false;$('err').textContent="That didn't go through. Please try again in a minute, or email shipsafloattravel@gmail.com.";return}}
+  $('done').innerHTML=`<div style="display:grid;gap:10px"><h2>You're set, ${esc($('first').value.trim())}.</h2><p>I'll check the price for ${esc(ship())} and email you. If it drops before final payment, you'll hear from me.</p></div>
+    <button type="button" id="again">Watch another cruise</button>`;
+  $('f').hidden=true;$('done').hidden=false;$('done').focus();
+  $('again').onclick=()=>{$('f').reset();ships();move();$('done').hidden=true;$('f').hidden=false;$('line').focus()};
+});
+}
+</script>
+</body></html>
