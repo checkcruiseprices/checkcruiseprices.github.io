@@ -17,6 +17,15 @@
       "category": "travel",
       "versions": [
         {
+          "version": "1.19",
+          "buildVersion": "20",
+          "date": "2026-12-31",
+          "localizedDescription": "Questions: buttons for every usual answer (ages, states, cabin types, prices), and a text box that reads plain words and shows what it understood before you send.",
+          "downloadURL": "https://checkcruiseprices.github.io/app/CruisePrices-1.19.ipa",
+          "size": 798403,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "1.18",
           "buildVersion": "19",
           "date": "2026-12-31",

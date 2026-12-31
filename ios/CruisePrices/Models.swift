@@ -70,29 +70,6 @@ struct OtherSignup: Decodable, Identifiable, Hashable {
 struct Question: Decodable, Identifiable, Hashable {
     let code, what, why, how, link, answered: String
     var id: String { code }
-
-    /// The example the importer gave, without its explanation: "8, 11" out of "8, 11 (each child's age…)"
-    var example: String { how.components(separatedBy: " (").first?.trimmingCharacters(in: .whitespaces) ?? "" }
-    /// One-tap answers it understands for this question, besides skip
-    var quickAnswers: [String] {
-        if example == "import" { return ["import"] }
-        if how.hasPrefix("replace") { return ["replace", "both"] }
-        if example == "balcony" { return ["interior", "ocean view", "balcony", "suite"] }
-        return []
-    }
-    /// What a one-tap answer is called on its button
-    func name(_ a: String) -> String {
-        switch a {
-        case "import": return "Track it"
-        case "replace": return "Replace the old one"
-        case "both": return "Track both"
-        case "skip": return "Don't track"
-        default: return a.prefix(1).uppercased() + a.dropFirst()
-        }
-    }
-    /// "Royal Caribbean: Utopia of the Seas · sails Jan 8, 2027 · …" → the first part, and the rest
-    var title: String { what.components(separatedBy: " · ").first ?? what }
-    var facts: String { what.components(separatedBy: " · ").dropFirst().joined(separator: " · ") }
 }
 
 /// One tracker message that came here instead of by email.
@@ -141,7 +118,6 @@ enum Discount {
 struct QuestionList: Decodable {
     let questions: [Question]
     let subject, to, from: String
-    var direct: Bool? = nil           // answers go straight to the importer
 }
 
 extension Cruise {

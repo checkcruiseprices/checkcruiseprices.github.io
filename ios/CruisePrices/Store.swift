@@ -100,7 +100,7 @@ final class Store: ObservableObject {
     func answer(_ code: String, _ text: String) async throws {
         if demo, let q = questions {
             questions = QuestionList(questions: q.questions.map { $0.code == code ? Question(code: $0.code, what: $0.what, why: $0.why, how: $0.how, link: $0.link, answered: text) : $0 },
-                                     subject: q.subject, to: q.to, from: q.from, direct: true)
+                                     subject: q.subject, to: q.to, from: q.from)
             return
         }
         questions = try await guarded { try API.decode(QuestionList.self, try await API.call("answer", ["code": code, "text": text])) }

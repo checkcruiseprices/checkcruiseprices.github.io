@@ -69,9 +69,12 @@ enum Demo {
                  link: "https://mail.google.com/", answered: ""),
         Question(code: "A13", what: "Norwegian: Norwegian Gem · sails Sep 12, 2027 · Inside (IX) · 2 adult(s) · fare+taxes $2,250.00",
                  why: "No Free at Sea perks listed on this booking", how: "import (track it as read)", link: "", answered: ""),
-        Question(code: "A6", what: "Royal Caribbean: Utopia of the Seas · sails Feb 5, 2027 · Interior (4V)", why: "This is a booking offer.",
-                 how: "import (once it's deposited)", link: "", answered: "skip")],
-        subject: "Re: Tracker email import: 3 need you", to: "tracker@example.com", from: "me@example.com", direct: true)
+        Question(code: "A6", what: "Royal Caribbean: Utopia of the Seas · sails Feb 5, 2027 · Interior (4V)", why: "This is a booking offer (held, not deposited yet).",
+                 how: "import (once it's deposited)", link: "", answered: "skip"),
+        Question(code: "A14", what: "Royal Caribbean: Icon of the Seas · sails May 8, 2027 · ? (ZZ) · 2 adult(s) · fare+taxes $4,100.00",
+                 why: "Category ZZ isn't in the room list for Icon of the Seas — pick the cabin type; A residents' rate is on the booking — choose the guest's state",
+                 how: "FL (the guest's state)", link: "", answered: "")],
+        subject: "Re: Tracker email import: 3 need you", to: "tracker@example.com", from: "me@example.com")
 
     static let updates: UpdateList = {
         let at = { (days: Int, h: Int, m: Int) -> String in
