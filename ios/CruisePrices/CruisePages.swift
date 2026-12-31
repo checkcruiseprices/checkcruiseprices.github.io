@@ -186,6 +186,18 @@ extension Store {
     }
 }
 
+extension Store {
+    /// The importer's questions. `tick` changes with every answer from the tracker, so the page knows its own answer was dealt with.
+    func questionsPage(_ tick: Int) -> [String: Any] {
+        var s: [String: Any] = ["screen": "questions", "tick": tick, "loading": questions == nil && questionsError == nil,
+                                "questions": (questions?.questions ?? []).map { ["code": $0.code, "what": $0.what, "why": $0.why, "how": $0.how, "link": $0.link, "answered": $0.answered] }]
+        let states = Dictionary(grouping: cruises.compactMap(\.state).filter { !$0.isEmpty }) { $0 }.mapValues(\.count)
+        s["states"] = states.sorted { ($1.value, $0.key) < ($0.value, $1.key) }.map(\.key)          // the most common first
+        s["error"] = questionsError
+        return s
+    }
+}
+
 private extension Cruise {
     var workedOut: [String: Any] {
         let names: [Group: String] = [.reprice: "reprice", .booked: "booked", .watching: "watching", .closed: "closed", .done: "done"]

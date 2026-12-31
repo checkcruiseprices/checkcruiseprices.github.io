@@ -1,9 +1,9 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>Cruises</title>
-<!-- The app's Cruises list and cruise page, and since 1.17 its Updates. Merging a change to this file publishes it: phones load the newest copy from the
+<!-- The app's Cruises list and cruise page, since 1.17 its Updates, and since 1.19 its Questions. Merging a change to this file publishes it: phones load the newest copy from the
      public site (CruisePages.swift). Raise "made" with every change. "needs" is the lowest app build that can run it: raise it
      when the page asks the app for something new. No client data in here; the app hands it over on the phone. -->
-<meta name="made" content="3"><meta name="needs" content="16">
+<meta name="made" content="4"><meta name="needs" content="16">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>
 :root{color-scheme:light dark;--bg:#f2f2f7;--card:#fff;--text:#000;--line:#c6c6c8;--muted:#6c6c70;--faint:#c4c4c7;--brand:#0e6e7c;--good:#127845;--watch:#995900;--press:#e5e5ea}
@@ -42,6 +42,14 @@ button.r:active{background:var(--press)}button:disabled{opacity:.4}
 .main{display:block;width:100%;min-height:50px;margin-top:16px;border:0;border-radius:12px;font:inherit;font-weight:600;color:var(--card);background:var(--brand)}.main:active{opacity:.7}
 .tip{border-left:4px solid var(--tone);padding:13px 16px}.tip b{display:block;color:var(--tone);margin-bottom:3px}
 .note{padding:12px 16px}.note p{margin:0}.note p+p{margin-top:10px}
+.q{padding:0 16px 14px}.q .s.b{margin-top:12px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.chip{min-height:44px;min-width:44px;padding:8px 14px;border:0;border-radius:10px;font:inherit;font-weight:500;color:var(--brand);background:color-mix(in srgb,var(--brand) 14%,transparent)}
+.chip:active{opacity:.6}.chip.on{color:var(--card);background:var(--brand)}.chip.no{color:var(--muted);background:var(--press)}
+.ages{display:grid;grid-template-columns:repeat(6,1fr)}.ages .chip{padding:8px 0;font-variant-numeric:tabular-nums}
+select.chip{appearance:none;-webkit-appearance:none;max-width:100%}
+.type{display:block;width:100%;min-height:44px;margin-top:14px;padding:10px 12px;border:.5px solid var(--line);border-radius:10px;font:inherit;color:inherit;background:var(--bg);-webkit-user-select:text;user-select:text}
+.type::placeholder{color:var(--muted)}.q .main{margin-top:10px}.busy{opacity:.5;pointer-events:none}
 svg{display:block;width:100%;touch-action:pan-y}svg text{font-size:11px;fill:var(--muted)}
 </style></head><body><main id="main"></main>
 <script>
@@ -370,12 +378,154 @@ function updatePage() {
   ].join("");
 }
 
+// ---- questions: what the email importer (email_import.py on Justin's Mac) is waiting on. A question can need more than one thing.
+// Buttons and the text box both end up as the few words its parse_answer understands: "8, 11 FL balcony price 3248.50 import".
+
+const STATES = {AL: "Alabama", AK: "Alaska", AZ: "Arizona", AR: "Arkansas", CA: "California", CO: "Colorado", CT: "Connecticut", DE: "Delaware", DC: "District of Columbia", FL: "Florida", GA: "Georgia", HI: "Hawaii", ID: "Idaho", IL: "Illinois", IN: "Indiana", IA: "Iowa", KS: "Kansas", KY: "Kentucky", LA: "Louisiana", ME: "Maine", MD: "Maryland", MA: "Massachusetts", MI: "Michigan", MN: "Minnesota", MS: "Mississippi", MO: "Missouri", MT: "Montana", NE: "Nebraska", NV: "Nevada", NH: "New Hampshire", NJ: "New Jersey", NM: "New Mexico", NY: "New York", NC: "North Carolina", ND: "North Dakota", OH: "Ohio", OK: "Oklahoma", OR: "Oregon", PA: "Pennsylvania", RI: "Rhode Island", SC: "South Carolina", SD: "South Dakota", TN: "Tennessee", TX: "Texas", UT: "Utah", VT: "Vermont", VA: "Virginia", WA: "Washington", WV: "West Virginia", WI: "Wisconsin", WY: "Wyoming"};
+const CABINS = {Norwegian: ["Studio", "Inside", "Ocean view", "Balcony", "Mini-suite", "Suite", "Haven"], Princess: ["Inside", "Ocean view", "Balcony", "Mini-suite", "Suite"],
+                "Holland America": ["Inside", "Ocean view", "Veranda", "Suite"], "Royal Caribbean": ["Interior", "Ocean view", "Balcony", "Junior suite", "Suite"], Celebrity: ["Inside", "Ocean view", "Veranda", "Suite"]};
+const cabinsFor = q => CABINS[q.what.split(":")[0]] || ["Interior", "Ocean view", "Balcony", "Suite"];
+
+const kindOfWhy = w => /already tracks/i.test(w) ? "dup" : /booking offer/i.test(w) ? "offer" : /resident/i.test(w) ? "state" : /cabin type|room list/i.test(w) ? "cabin"
+  : /price paid|Booking Charges|Booking Components|Financial Breakdown|Pricing Details|paid fare/i.test(w) ? "price"
+  : /age ranges|check the headcount|Couldn't read|by hand|tracked in|cruisetour|can't use it as read/i.test(w) ? "stuck" : /\bage[sd]?\b|master/i.test(w) ? "ages" : "ok";
+const kindOfHow = h => /^replace/.test(h) ? "dup" : /^price/.test(h) ? "price" : /^balcony/.test(h) ? "cabin" : /each child/.test(h) ? "ages" : /state\)/.test(h) ? "state" : /deposited/.test(h) ? "offer" : "ok";
+function needs(q) {
+  const why = q.why.replace(/^I didn't understand “.*?”\. /, "");
+  const got = new Set((/already tracks|booking offer/i.test(why) ? [why] : why.split("; ")).map(kindOfWhy)), how = kindOfHow(q.how);
+  if (!["ok", "ages"].includes(how) || how === "ages" && !got.has("stuck")) got.add(how);     // in case a long reason was cut short
+  return ["stuck", "dup", "offer", "ages", "state", "cabin", "price", "ok"].filter(k => got.has(k));
+}
+const kidsIn = q => +(q.why.match(/(?:has|have) (\d+) guest/) || [])[1] || (q.how.split("(")[0].match(/\d+/g) || [1]).length;
+
+const NUMBERS = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen".split(" ");
+const uncommon = {IN: 1, OK: 1, OR: 1, ME: 1, HI: 1, OH: 1};        // codes that are also words
+// What a typed answer says, only about what this question needs, plus a price or cabin he adds himself
+function readAnswer(text, need) {
+  let t = " " + text.replace(/[’]/g, "'").replace(/\s+/g, " ").trim() + " ", low = t.toLowerCase();
+  const a = {}, has = k => need.includes(k);
+  if (/neighbou?rhood|boardwalk|central park|surfside|promenade/.test(low)) return {say: "A neighborhood room can't be set from here. Choose Balcony, then change the room type in the cruise's Edit screen."};
+  if (has("dup")) {
+    if (/\bboth\b|\bkeep\b|\badd\b|second|separate|two (cabins|rooms)|different|don't replace|not a (dup|replace)/.test(low)) a.dup = "both";
+    else if (/replac|swap|instead|old (one|row)|same (cabin|room|booking)|rebook/.test(low)) a.dup = "replace";
+  }
+  if (has("offer") && /not (deposited|booked|paid|yet)|on hold|still|wait|later|haven't/.test(low)) return {say: "Nothing to send. It stays here until it's deposited."};
+  if (!a.dup && /\b(skip|ignore|drop|cancel\w*|don't|dont|do not|not (mine|ours|needed)|no|nope|never ?mind|remove|delete)\b/.test(low)) return {skip: true};
+  low = low.replace(/(?:\$\s*|\b(?:price|paid|fare|total|cost)(?: (?:is|was|of|paid))*\s*[:=]?\s*\$?\s*)(\d[\d,]*(?:\.\d{1,2})?)\s*(k\b)?/, (m, n, k) => { a.price = +n.replace(/,/g, "") * (k ? 1000 : 1); return " "; });
+  if (a.price == null && has("price")) low = low.replace(/(?<![\d.])(\d{1,3}(?:,\d{3})+|\d{3,6})(\.\d{1,2})?(?![\d])/, m => { a.price = +m.replace(/,/g, ""); return " "; });
+  const full = Object.entries(STATES).sort((x, y) => y[1].length - x[1].length).find(([, n]) => low.includes(n.toLowerCase()));
+  if (has("state")) {
+    const w = t.match(/\b[A-Za-z]{2}\b/g) || [], alone = t.trim().length === 2;
+    a.state = full ? full[0] : w.map(x => [x, x.toUpperCase()]).filter(([x, u]) => STATES[u] && (alone || x === u && (!uncommon[u] || w.length === 1) || !uncommon[u] && !/^(la|de|id|pa|ma|al|hi|mo|md|co)$/i.test(x))).map(x => x[1])[0];
+    if (!a.state) delete a.state;
+  }
+  for (const [re, name] of [[/junior|\bjs\b/, "junior suite"], [/mini.?suite|club balcony/, "mini-suite"], [/suite/, "suite"], [/balcon|verand/, "balcony"], [/ocean ?view|\bov\b|window/, "ocean view"], [/interior|inside/, "interior"], [/studio/, "studio"], [/haven/, "haven"]])
+    if (re.test(low)) { a.cabin = name; break; }
+  if (has("ages")) {
+    const words = low.replace(/\b(?:kids?|child(?:ren)?|guests?|adults?)\s*#?\d\b\s*(?=(?:is|:|=|-))/g, " ").replace(/\b\d{1,2}\s*(?:months?|mos?|weeks?)\b(?:\s*old)?|\b(?:baby|infant|newborn|under (?:1|one))\b/g, " 0 ")
+      .replace(/\b(?:one|two|three|four|\d) (?=(?:kids|children|guests|adults)\b)/g, " ").replace(new RegExp(`\\b(${NUMBERS.join("|")})\\b`, "g"), w => NUMBERS.indexOf(w));
+    const n = (words.match(/(?<![\d.$])\d{1,3}(?![\d.]\d)/g) || []).map(Number);
+    if (n.some(x => x > 17)) return {say: "Each child's age should be 0 to 17."};
+    if (n.length) a.ages = n;
+  }
+  if (/\b(import|yes|yep|yeah|yup|ok|okay|go|deposited|booked|track|fine|good|correct|right|sure)\b/.test(low)) a.go = true;
+  return Object.keys(a).length ? a : null;
+}
+
+const stateWord = c => ["IN", "OK"].includes(c) ? STATES[c] : c;            // the importer doesn't take those two codes
+const toSend = a => a.skip ? "skip" : [a.ages && a.ages.join(", "), a.state && stateWord(a.state), a.cabin, a.price != null && `price ${a.price.toFixed(2)}`, a.dup, a.go && "import"].filter(Boolean).join(" ");
+const inWords = a => a.skip ? "Don't track" : [a.dup && (a.dup === "both" ? "Track both" : "Replace the old one"), a.ages && `${a.ages.length > 1 ? "Ages" : "Age"} ${a.ages.map(n => n || "baby").join(", ")}`,
+  a.state && STATES[a.state], a.cabin && cap(a.cabin), a.price != null && money(a.price), a.go && "Track it"].filter(Boolean).join(" · ");
+// What's still missing before it can go, in words
+function missing(q, need, a) {
+  const n = kidsIn(q), left = [];
+  if (a.skip) return "";
+  if (need.includes("ages") && a.ages?.length !== n) left.push(a.ages?.length > n ? `only ${n} age${n > 1 ? "s" : ""}` : n - (a.ages?.length || 0) === 1 ? (n > 1 ? "one more age" : "the child's age") : `${n - (a.ages?.length || 0)} ages`);
+  if (need.includes("state") && !a.state) left.push("the state");
+  if (need.includes("cabin") && !a.cabin) left.push("the cabin type");
+  if (need.includes("price") && a.price == null) left.push("the price");
+  if (need.includes("dup") && !a.dup) left.push("replace or both");
+  if (need.includes("offer") && !a.go) left.push("whether it's deposited");
+  return left.join(", ");
+}
+
+const picks = {}, typed = {};          // what he has chosen and typed so far, by question; kept when the page is drawn again
+let sending = "", tick = null;
+const again = () => { const y = scrollY; draw(S); scrollTo(0, y); };
+function reply(q, text) { sending = q.code; app("answer", {code: q.code, text}); again(); }
+
+function answerNow(q, need) {
+  const t = (typed[q.code] || "").trim(), r = t ? readAnswer(t, need) : {}, a = r && !r.say ? (r.skip ? r : {...picks[q.code], ...r}) : {};
+  if (need.includes("ok") && !a.skip && Object.keys(a).length) a.go = true;
+  const left = missing(q, need, a), any = Object.keys(a).length > 0;
+  return {a, left, note: t && !r ? "I can't read that yet. Try a few plain words, like “" + tryThis(q, need) + "”." : r.say || (any ? (t || left ? inWords(a) + (left ? `. Still needed: ${left}` : "") : "") : ""),
+          ready: any && !left, bad: !!t && (!r || !!r.say)};
+}
+const tryThis = (q, need) => [need.includes("ages") && ["8", "8 and 11", "8, 11 and 5"][Math.min(kidsIn(q), 3) - 1], need.includes("state") && "Florida", need.includes("cabin") && "balcony", need.includes("price") && "$3,248.50",
+  need.includes("dup") && "replace the old one", need.includes("offer") && "it's deposited"].filter(Boolean).join(", ") || "yes, track it";
+
+// A tap answers right away when it's all the question needs; otherwise it's kept until the rest is chosen
+function pick(q, need, more) {
+  const p = picks[q.code] = {...picks[q.code], ...more}, others = need.filter(k => k !== "ok");
+  typed[q.code] = "";
+  if (others.length <= 1 && !need.includes("stuck") && !(need.includes("ok") && others.length) && !(need.includes("ages") && kidsIn(q) > 1) && !missing(q, need, p)) return reply(q, toSend(p));
+  again();
+}
+
+function questionCard(q) {
+  const [name, ...facts] = q.what.split(" · "), need = needs(q), p = picks[q.code] || {}, n = kidsIn(q), cabins = cabinsFor(q);
+  const chip = (t, on, f, no) => `<button class="chip ${on ? "on" : ""} ${no ? "no" : ""}" ${on ? 'aria-pressed="true"' : ""} ${press(f)}>${esc(t)}</button>`;
+  const group = (title, chips, cls = "") => `<div class="s b">${esc(title)}</div><div class="chips ${cls}">${chips.join("")}</div>`;
+  const top = `<div class="head"><div class="b">${esc(name)}</div><div class="s m">${esc(facts.join(" · "))}</div><div class="s" style="margin-top:8px">${esc(q.why)}</div></div>`;
+  const mail = /^https:\/\/mail\.google\.com\//.test(q.link) ? action("Open the confirmation email", () => app("safari", {url: q.link})) : "";
+  if (q.answered) {
+    const a = readAnswer(q.answered, ["dup", "ages", "state", "cabin", "price", "ok"]);
+    return `<div class="card ${sending === q.code ? "busy" : ""}">${top}<div class="r"><div class="l good b">✓ ${esc(a && !a.say && inWords(a) || q.answered)}</div><button class="chip" ${press(() => reply(q, ""))}>Change</button></div>${mail}</div>
+      <p class="foot">The importer reads answers once an hour, while your Mac is on.</p>`;
+  }
+  const read = (q.what.match(/fare\+taxes \$([\d,]+\.\d\d)/) || [])[1], paid = read && +read.replace(/,/g, "");
+  const ages = p.ages || [], near = [...new Set((S.states || []).concat("NC", "SC", "VA", "FL", "GA"))].filter(c => STATES[c]).slice(0, 5), now = answerNow(q, need);
+  const only = need.length === 1, parts = {
+    stuck: () => `<div class="s watch">The importer can't take this one as it is. Add it on the Import page on your Mac, or choose Don't track.</div>`,
+    dup: () => group("Is it a replacement, or a second cabin?", [chip("Replace the old one", p.dup === "replace", () => pick(q, need, {dup: "replace"})), chip("Track both", p.dup === "both", () => pick(q, need, {dup: "both"}))]),
+    offer: () => group("Is it deposited?", [chip("Yes, track it", p.go, () => pick(q, need, {go: true}))]),
+    ages: () => group(n > 1 ? `Tap the ${n} ages${ages.length ? `: ${ages.map(x => x || "baby").join(", ")}` : ""}` : "How old is the child?",
+      [...Array(18).keys()].map(x => chip(x ? String(x) : "Baby", ages.includes(x), () => pick(q, need, {ages: ages.length < n ? [...ages, x] : n === 1 ? [x] : [x]}))), "ages") +
+      (n > 1 && ages.length ? `<div class="chips">${chip("Clear ages", false, () => { delete p.ages; again(); }, true)}</div>` : ""),
+    state: () => group("Which state does the guest live in?", [...near.map(c => chip(STATES[c], p.state === c, () => pick(q, need, {state: c}))),
+      `<select class="chip ${p.state && !near.includes(p.state) ? "on" : ""}" aria-label="Another state" data-state="${esc(q.code)}"><option value="">Another state…</option>${Object.entries(STATES).filter(([c]) => !near.includes(c)).map(([c, t]) => `<option value="${c}" ${p.state === c ? "selected" : ""}>${t}</option>`).join("")}</select>`]),
+    cabin: () => group("Which cabin type?", cabins.map(c => chip(c, p.cabin === c.toLowerCase(), () => pick(q, need, {cabin: c.toLowerCase()})))),
+    price: () => paid ? group("Is this what was paid, with taxes?", [chip(`Yes, ${money(paid)}`, p.price === paid, () => pick(q, need, {price: paid}))]) : `<div class="s b">What was paid, with taxes? Type it below.</div>`,
+    ok: () => only ? group("Track it anyway?", [chip("Track it", p.go, () => pick(q, need, {go: true}))]) : ""};
+  return `<div class="card ${sending === q.code ? "busy" : ""}" id="q-${esc(q.code)}">${top}<div class="q">${need.map(k => parts[k]()).join("")}
+    <input class="type" data-q="${esc(q.code)}" value="${esc(typed[q.code])}" placeholder="Or say it your way: ${esc(tryThis(q, need))}" aria-label="Your own answer" autocapitalize="off" autocorrect="off" autocomplete="off" enterkeyhint="send">
+    <div class="note-${esc(q.code)}" aria-live="polite">${sendPart(q, now)}</div>
+    <div class="chips">${chip("Don't track", false, () => reply(q, "skip"), true)}</div></div>${mail}</div>`;
+}
+const sendPart = (q, now) => (now.note ? `<div class="s ${now.bad ? "watch" : "m"}" style="margin-top:8px">${esc(now.note)}</div>` : "") + (now.ready ? `<button class="main" data-send="${esc(q.code)}">Send: ${esc(inWords(now.a))}</button>` : "");
+
+function questionsPage() {
+  if (S.tick !== tick) { tick = S.tick; sending = ""; }           // the app has an answer from the tracker, or an error
+  if (!S.questions.length) return S.loading ? `<div class="empty">Reading the questions…</div>` : S.error ? "" : `<div class="empty"><b>Nothing to answer</b>Bookings the importer isn't sure about show up here.</div>`;
+  S.questions.forEach(q => { if (q.answered) { delete picks[q.code]; delete typed[q.code]; } });
+  return [...S.questions].sort((a, b) => !!a.answered - !!b.answered).map(questionCard).join("");
+}
+const asked = code => S.questions.find(q => q.code === code);
+function sendTyped(code) { const q = asked(code), now = q && answerNow(q, needs(q)); if (now?.ready && !sending) reply(q, toSend(now.a)); }
+document.addEventListener("input", e => {
+  const code = e.target.dataset.q, q = code && asked(code);
+  if (q) { typed[code] = e.target.value; document.querySelector(`.note-${code}`).innerHTML = sendPart(q, answerNow(q, needs(q))); }
+});
+document.addEventListener("change", e => { const q = e.target.dataset.state && asked(e.target.dataset.state); if (q && e.target.value) pick(q, needs(q), {state: e.target.value}); });
+document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.dataset.q) { e.target.blur(); sendTyped(e.target.dataset.q); } });
+document.addEventListener("click", e => { const b = e.target.closest("[data-send]"); if (b) sendTyped(b.dataset.send); });
+
 // ----
 
 function draw(state) {
   S = state;
   acts.length = 0;
-  const page = {list: listPage, finished: finishedPage, cruise: cruisePage, updates: updatesPage, update: updatePage}[S.screen];
+  const page = {list: listPage, finished: finishedPage, cruise: cruisePage, updates: updatesPage, update: updatePage, questions: questionsPage}[S.screen];
   document.getElementById("main").innerHTML = (S.error ? `<div class="card"><div class="r watch">${esc(S.error)}</div></div>` : "") + page();
   if (S.screen === "cruise" && S.cruises[0]) drawChart(S.cruises[0]);
   return true;
