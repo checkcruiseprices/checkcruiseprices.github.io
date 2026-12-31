@@ -3,7 +3,7 @@
 <!-- The app's Cruises list and cruise page, since 1.17 its Updates, and since 1.19 its Questions. Merging a change to this file publishes it: phones load the newest copy from the
      public site (CruisePages.swift). Raise "made" with every change. "needs" is the lowest app build that can run it: raise it
      when the page asks the app for something new. No client data in here; the app hands it over on the phone. -->
-<meta name="made" content="4"><meta name="needs" content="16">
+<meta name="made" content="5"><meta name="needs" content="16">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>
 :root{color-scheme:light dark;--bg:#f2f2f7;--card:#fff;--text:#000;--line:#c6c6c8;--muted:#6c6c70;--faint:#c4c4c7;--brand:#0e6e7c;--good:#127845;--watch:#995900;--press:#e5e5ea}
@@ -405,6 +405,8 @@ function readAnswer(text, need) {
   let t = " " + text.replace(/[’]/g, "'").replace(/\s+/g, " ").trim() + " ", low = t.toLowerCase();
   const a = {}, has = k => need.includes(k);
   if (/neighbou?rhood|boardwalk|central park|surfside|promenade/.test(low)) return {say: "A neighborhood room can't be set from here. Choose Balcony, then change the room type in the cruise's Edit screen."};
+  if (/neptune|pinnacle|concierge|aqua|penthouse|explorer suite|sky suite|signature/.test(low)) return {say: "That exact cabin can't be set from here. Choose the closest type, then change it in the cruise's Edit screen."};
+  if (/\b(no|without|zero|0) (kids?|child(ren)?)\b/.test(low)) return {say: has("ages") ? "The booking lists a guest under 18. Open the confirmation email to check, or choose Don't track." : "Leave the children out. Only answer what's asked above."};
   if (has("dup")) {
     if (/\bboth\b|\bkeep\b|\badd\b|second|separate|two (cabins|rooms)|different|don't replace|not a (dup|replace)/.test(low)) a.dup = "both";
     else if (/replac|swap|instead|old (one|row)|same (cabin|room|booking)|rebook/.test(low)) a.dup = "replace";
@@ -450,7 +452,7 @@ function missing(q, need, a) {
 }
 
 const picks = {}, typed = {};          // what he has chosen and typed so far, by question; kept when the page is drawn again
-let sending = "", tick = null;
+let sending = "", tick = null, dropping = "";          // dropping: Don't track needs a second tap, because the booking's update is then lost
 const again = () => { const y = scrollY; draw(S); scrollTo(0, y); };
 function reply(q, text) { sending = q.code; app("answer", {code: q.code, text}); again(); }
 
@@ -500,7 +502,7 @@ function questionCard(q) {
   return `<div class="card ${sending === q.code ? "busy" : ""}" id="q-${esc(q.code)}">${top}<div class="q">${need.map(k => parts[k]()).join("")}
     <input class="type" data-q="${esc(q.code)}" value="${esc(typed[q.code])}" placeholder="Or type: ${esc(tryThis(q, need))}" aria-label="Your own answer" autocapitalize="off" autocorrect="off" autocomplete="off" enterkeyhint="send">
     <div class="note-${esc(q.code)}" aria-live="polite">${sendPart(q, now)}</div>
-    <div class="chips">${chip("Don't track", false, () => reply(q, "skip"), true)}</div></div>${mail}</div>`;
+    <div class="chips">${chip(dropping === q.code ? "Tap again: don't track" : "Don't track", false, () => { if (dropping === q.code) { dropping = ""; reply(q, "skip"); } else { dropping = q.code; again(); } }, true)}</div></div>${mail}</div>`;
 }
 const sendPart = (q, now) => (now.note ? `<div class="s ${now.bad ? "watch" : "m"}" style="margin-top:8px">${esc(now.note)}</div>` : "") + (now.ready ? `<button class="main" data-send="${esc(q.code)}">Send: ${esc(inWords(now.a))}</button>` : "");
 
