@@ -81,19 +81,22 @@ async function readPrincess() {
   if (note.ship && /\/cruise-search\/results/.test(location.pathname)) return pclFind(note);
   if (!/\/cruise-search\/stateroom-type/.test(location.pathname)) return {wait: true};
   const s = pclStored(sessionStorage, "currentBookingSession"), cr = s && s.currentCruise, v = cr && cr.voyage;
-  if (!s || !v || !v.ship || !Array.isArray(s.allAvailableMetasSubMetas)) return {wait: true};
+  const d8 = x => `${String(x).slice(0, 4)}-${String(x).slice(4, 6)}-${String(x).slice(6, 8)}`;
+  const search = () => { location.replace("/cruise-search/results/?resType=C" + note.hash); return {busy: "That voyage number is for another sailing. Finding the right one…"}; };
+  if (!s || !v || !v.ship || !Array.isArray(s.allAvailableMetasSubMetas)) return note.ship && ++pclLooks > PCL_PATIENCE ? search() : {wait: true};
   const byId = pclCategories(v.ship);
   // the stored sailing must be the one in the address (it is replaced a moment after the page opens)
   const q = new URLSearchParams(location.search), voyage = q.get("voyageCode"), tour = q.get("tourCode");
   const id = String(s.id || ""), guests = Number(s.guestCount) || 0;
-  if (voyage && id !== voyage + (tour ? "-" + tour : "")) return {wait: true};
+  if (voyage && id !== voyage + (tour ? "-" + tour : "")) return note.ship && ++pclLooks > PCL_PATIENCE ? search() : {wait: true};
+  const sail = d8(v.sailDate || cr.startDate);
+  if (note.ship && (v.ship.id !== note.ship || sail !== note.sail)) return search();
   if (!guests || (q.get("guestCount") && Number(q.get("guestCount")) !== guests)) return {wait: true};
   const line = /Price in ([A-Z]{3}), avg\/person, (\d+) guest/.exec(document.body.innerText);      // what its prices are for
   if (!line || Number(line[2]) !== guests) return {wait: true};
   const cur = line[1];
   if (note.cur && note.cur !== cur) return pclSwitch(note, cur);
 
-  const d8 = x => `${String(x).slice(0, 4)}-${String(x).slice(4, 6)}-${String(x).slice(6, 8)}`;
   const money = x => Math.round(x * 100) / 100;
   // The page shows a rounded average per person; each guest's own fare adds up to the exact total
   const total = f => {
@@ -110,6 +113,6 @@ async function readPrincess() {
   pclLooks = 0;
   const rows = on.map(([c, x]) => ({cabin: byId[c].meta, code: "CAT", name: byId[c].name, category: c, guarantee: x.gty, room_total: total(x.fare),
     per_person: money(total(x.fare) / guests), fare_code: "", refundability: ["plus", "premier"].filter(k => x[k]).map(k => `${k}=${total(x[k])}`).join(",")}));
-  return {capture: {line: "PRINCESS", ship_code: v.ship.id, sail_date: d8(v.sailDate || cr.startDate), adults: guests, children: 0,
+  return {capture: {line: "PRINCESS", ship_code: v.ship.id, sail_date: sail, adults: guests, children: 0,
     quals: `voyage=${id},cur=${cur},nights=${Number(v.duration) || 0},page=all`, subtypes: rows}};
 }
