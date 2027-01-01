@@ -53,8 +53,10 @@ final class Store: ObservableObject {
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir.appending(path: "cruises.json")
     }
+    private static let roomsFile = URL.applicationSupportDirectory.appending(path: "rooms.json")
 
     private func loadSaved() {
+        if let data = try? Data(contentsOf: Self.roomsFile), let list = try? API.decode(API.RoomList.self, data) { rooms = list.queue }
         guard let data = try? Data(contentsOf: Self.file), let list = try? API.decode(API.CruiseList.self, data) else { return }
         take(list.cruises, data)
         updated = (try? FileManager.default.attributesOfItem(atPath: Self.file.path))?[.modificationDate] as? Date
@@ -73,6 +75,7 @@ final class Store: ObservableObject {
         guard signedIn, !demo, !loading else { return }
         loading = true
         defer { loading = false }
+        async let checks = try? roomChecks()          // at the same time as the cruises: each answer takes the tracker some seconds
         do {
             let data = try await API.call("cruises")
             take(try API.decode(API.CruiseList.self, data).cruises, data)
@@ -80,7 +83,7 @@ final class Store: ObservableObject {
             updated = Date()
             error = nil
             await Reminders.update(cruises)
-            _ = try? await roomChecks()
+            _ = await checks
         } catch is CancellationError {
         } catch { fail(error) }
     }
@@ -133,8 +136,9 @@ final class Store: ObservableObject {
     @discardableResult
     func roomChecks() async throws -> [RoomCheck] {
         if demo { return rooms }
-        let all = try await guarded { try API.decode(API.RoomList.self, try await API.call("rooms")).queue }
-        rooms = all
+        let data = try await guarded { try await API.call("rooms") }
+        rooms = try API.decode(API.RoomList.self, data).queue
+        try? data.write(to: Self.roomsFile, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
         return rooms
     }
 
@@ -226,6 +230,7 @@ final class Store: ObservableObject {
     private func forget() {
         Keychain.token = nil
         try? FileManager.default.removeItem(at: Self.file)
+        try? FileManager.default.removeItem(at: Self.roomsFile)
         Reminders.clear()
         cruises = []
         raw = [:]

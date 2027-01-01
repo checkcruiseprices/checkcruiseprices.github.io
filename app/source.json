@@ -17,6 +17,15 @@
       "category": "travel",
       "versions": [
         {
+          "version": "1.26",
+          "buildVersion": "27",
+          "date": "2027-01-01",
+          "localizedDescription": "Rooms to check and its number show as soon as you open the app.",
+          "downloadURL": "https://checkcruiseprices.github.io/app/CruisePrices-1.26.ipa",
+          "size": 1262239,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "1.25",
           "buildVersion": "26",
           "date": "2027-01-01",
