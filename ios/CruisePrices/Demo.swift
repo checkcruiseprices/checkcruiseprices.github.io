@@ -98,8 +98,19 @@ enum Demo {
              "categories": ["XB"], "discounts": [String](), "flagged": true, "captured": "", "url": "https://www.royalcaribbean.com/cruises"],
             ["key": "CELEBRITY|BY|\(day(260))|2|0", "line": "CELEBRITY", "ship_code": "BY", "ship_name": "Celebrity Beyond", "sail_date": day(260), "adults": 2, "children": 0,
              "categories": ["A2"], "discounts": ["senior"], "flagged": false, "captured": day(-6), "url": "https://www.celebritycruises.com/cruises"]]
+            + [("EX", "Enchanted Princess", 130), ("CB", "Caribbean Princess", 190), ("SU", "Sun Princess", 240)].map { code, ship, away in
+                ["key": "PRINCESS|\(code)|\(day(away))|2|0", "line": "PRINCESS", "ship_code": code, "ship_name": ship, "sail_date": day(away), "adults": 2, "children": 0,
+                 "categories": ["BA + Plus"], "discounts": [String](), "flagged": true, "captured": "",
+                 "url": "https://www.princess.com/cruise-search/stateroom-type/?voyageCode=X\(away)&resType=C&guestCount=2#ccp=USD"] }
         return try! API.decode(API.RoomList.self, try! JSONSerialization.data(withJSONObject: ["queue": list])).queue
     }()
+
+    /// A stand-in for a Princess page that has answered: two sailings save, the third is sold out
+    static func princessPage(_ i: Int) -> String {
+        let note = i < 2 ? "Captured ✓ 18 prices" : "Capture: every room type on this page is sold out for this party"
+        return "<!doctype html><meta name=viewport content='width=device-width'><title>Rooms</title><body style='font:20px sans-serif;padding:24px'>Princess page (demo)"
+            + "<div id='ccp-capture-badge' style='position:fixed;right:16px;bottom:40px;padding:10px 14px;border-radius:10px;color:#fff;background:\(i < 2 ? "#1E7B4F" : "#B7791F")'>\(note)</div>"
+    }
 
     static func roomPage(_ day: String) -> String {
         let row = { (name: String, code: String, gty: Bool, total: Double) -> [String: Any] in

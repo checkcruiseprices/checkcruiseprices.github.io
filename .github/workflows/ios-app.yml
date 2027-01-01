@@ -97,6 +97,8 @@ jobs:
           shot balcony-types "balcony prices types"
           shot dates "dates"
           shot rooms "rooms"
+          WAIT=1 shot princess-run "rooms princess"
+          WAIT=45 shot princess-done "rooms princess"
           shot quote "quote"
           shot quote-read "quote read"
           WAIT=45 shot quote-live "quote live"
@@ -128,6 +130,8 @@ jobs:
           shot ipad-side-detail "sideways balcony"
           shot ipad-side-quote "sideways quote"
           shot ipad-dates "dates"
+          WAIT=45 shot ipad-princess-done "rooms princess"
+          shot ipad-rooms "rooms"
           shot ipad-updates "updates"
           shot ipad-update "updates update"
       - uses: actions/upload-artifact@v4

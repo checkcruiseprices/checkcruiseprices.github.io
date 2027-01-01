@@ -17,6 +17,15 @@
       "category": "travel",
       "versions": [
         {
+          "version": "1.22",
+          "buildVersion": "23",
+          "date": "2027-01-01",
+          "localizedDescription": "Check all Princess: on Cruises, open Rooms to check and tap it once. Each Princess sailing that's due opens in turn and its prices are saved by themselves, with a list at the end of what was saved.",
+          "downloadURL": "https://checkcruiseprices.github.io/app/CruisePrices-1.22.ipa",
+          "size": 1253660,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "1.21",
           "buildVersion": "22",
           "date": "2027-01-01",
