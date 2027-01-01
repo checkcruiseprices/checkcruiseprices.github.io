@@ -367,10 +367,10 @@ extension QuoteBrowser: WKNavigationDelegate, WKUIDelegate {
         return nil
     }
 
-    func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse) async -> WKNavigationResponsePolicy {
+    func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse, decisionHandler: @escaping @MainActor (WKNavigationResponsePolicy) -> Void) {
         if response.isForMainFrame, let code = (response.response as? HTTPURLResponse)?.statusCode, [401, 403, 429].contains(code),
            let id = pages.first(where: { $0.value === webView })?.key { refused.insert(id) }
-        return .allow
+        decisionHandler(.allow)
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
