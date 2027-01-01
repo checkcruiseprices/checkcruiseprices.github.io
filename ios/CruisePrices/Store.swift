@@ -122,13 +122,13 @@ final class Store: ObservableObject {
         }
     }
 
-    /// Picked rooms whose exact price only shows on the cruise line's page: the ones on cruises shown here, and every Princess
-    /// booking, because the tracker has no other way to price those
+    /// Picked rooms whose exact price only shows on the cruise line's page: his own cruises and everyone else's sign-ups, like the
+    /// Chrome extension's list
     @discardableResult
     func roomChecks() async throws -> [RoomCheck] {
         if demo { return rooms }
         let all = try await guarded { try API.decode(API.RoomList.self, try await API.call("rooms")).queue }
-        rooms = all.filter { r in r.line == "PRINCESS" || cruises.contains(where: r.matches) }
+        rooms = all
         return rooms
     }
 
