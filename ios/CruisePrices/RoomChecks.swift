@@ -24,9 +24,9 @@ struct RoomCheck: Decodable, Identifiable, Hashable {
         guard n == adults + (children ?? 0) else { return false }
         return c.category.isEmpty || (categories ?? []).isEmpty || (categories ?? []).contains { $0.contains(c.category) }
     }
+    var lineName: String { ["RCCL": "Royal Caribbean", "CELEBRITY": "Celebrity", "CARNIVAL": "Carnival", "PRINCESS": "Princess"][line] ?? line }
     func matches(_ c: Cruise) -> Bool {
-        let name = ["RCCL": "Royal Caribbean", "CELEBRITY": "Celebrity", "CARNIVAL": "Carnival", "PRINCESS": "Princess"][line]
-        return c.line == name && c.sail.hasPrefix(sailDate) && (c.ship == ship || c.ship.hasPrefix(ship) || ship.hasPrefix(c.ship)) && !c.stopped && !c.past
+        return c.line == lineName && c.sail.hasPrefix(sailDate) && (c.ship == ship || c.ship.hasPrefix(ship) || ship.hasPrefix(c.ship)) && !c.stopped && !c.past
     }
 }
 
@@ -70,16 +70,16 @@ struct CheckPageView: View {
     }
 }
 
-/// Check all Princess: opens each sailing that's due, one at a time and in plain sight, waits for its prices to save, then
-/// moves on. Nothing is clicked. It stops for good the first time Princess refuses a page, or when two in a row don't load.
+/// Check all: opens each sailing's room page, one at a time and in plain sight, waits for its prices to save, then moves on.
+/// Nothing is clicked. A cruise line that refuses a page, or has two in a row that don't save, isn't asked again in that run.
 @MainActor
-final class PrincessRun: ObservableObject {
+final class CheckAllRun: ObservableObject {
     enum Result { case saved, missed(String) }
     let rooms: [RoomCheck]
     @Published private(set) var results: [String: Result] = [:]
     @Published private(set) var now: Int?            // the sailing on screen
     @Published private(set) var ended = false
-    @Published private(set) var stopped: String?     // why it ended early
+    @Published private(set) var stopped: [String] = []     // why some weren't opened
     private static let patience = 90                 // seconds for one sailing: finding it and changing currency each load a page
     private static let pause = 4                     // seconds between sailings
 
@@ -87,57 +87,83 @@ final class PrincessRun: ObservableObject {
 
     var saved: Int { results.values.filter { if case .saved = $0 { true } else { false } }.count }
 
+    /// Due Princess sailings, and every Royal Caribbean or Celebrity one whose link goes straight to its room prices
+    nonisolated static func takes(_ r: RoomCheck) -> Bool {
+        if r.line == "PRINCESS" { return r.flagged == true }
+        return page(r)?.path().hasPrefix("/room-selection/type-and-subtype") == true
+    }
+
+    nonisolated private static func page(_ r: RoomCheck) -> URL? {
+        if r.line == "PRINCESS" { return PageToCheck.allowed(r.url) }
+        guard let u = URL(string: r.url), u.scheme == "https",
+              u.host() == ["RCCL": "www.royalcaribbean.com", "CELEBRITY": "www.celebritycruises.com"][r.line] else { return nil }
+        return u
+    }
+
     /// A cruisetour without its link opens Princess's search, and only a person can pick the right tour there
     private static func needsYou(_ u: URL) -> Bool { u.path().contains("/results") && u.fragment()?.contains("_") != true }
 
     func go(_ browser: QuoteBrowser) async {
         guard now == nil, !ended else { return }
         defer { ended = true; now = nil; browser.closeAll() }
-        var shown: Int?, slow = 0
-        for (i, r) in rooms.enumerated() {
-            guard let u = PageToCheck.allowed(r.url) else { results[r.key] = .missed("its link isn't a Princess page"); continue }
+        var shown: Int?, slow: [String: Int] = [:], off: Set<String> = []
+        for (i, r) in rooms.enumerated() where !off.contains(r.line) {
+            guard let u = Self.page(r) else { results[r.key] = .missed("its link isn't a room page"); continue }
             if Self.needsYou(u) { results[r.key] = .missed("it's a cruisetour without a link, so open it from the list and pick the tour"); continue }
             if shown != nil { do { try await Task.sleep(for: .seconds(Self.pause)) } catch { return } }
             now = i
             #if DEBUG
-            let html = CommandLine.arguments.contains("-demo") ? Demo.princessPage(i) : nil
+            let html = CommandLine.arguments.contains("-demo") ? Demo.checkedPage(i) : nil
             #else
             let html: String? = nil
             #endif
             guard let id = browser.openPage(u, front: true, html: html) else { continue }
             if let shown { browser.close(shown) }    // after the next one is up, so the screen stays awake
             shown = id
-            var complaint = "", times = 0, answer: Result?
+            let name = r.lineName
+            var complaint = "", times = 0, answer: Result?, refused = false
             for _ in 0..<Self.patience {             // counted, not timed: nothing runs while the app is in the background
                 do { try await Task.sleep(for: .seconds(1)) } catch { return }
                 switch await browser.reading(id) {
                 case .saved: answer = .saved
-                case .refused: stopped = "Princess refused a page, so the rest weren't opened. Try again tomorrow."
-                case .offline(let why): stopped = "The page didn't open: \(why)"
+                case .refused: refused = true
+                case .offline(let why): stopped.append("The page didn't open: \(why)"); return buzz()
                 case .problem(let why):              // it can still sort itself out: believe it once it has stayed a while
                     times = why == complaint ? times + 1 : 1
                     complaint = why
                     if times >= 10 { answer = .missed(why) }
                 case .waiting: times = 0
                 }
-                if answer != nil || stopped != nil { break }
+                if answer != nil || refused { break }
             }
-            if stopped != nil { return }
+            if refused {
+                results[r.key] = .missed("\(name) refused the page")
+                stopped.append("\(name) refused a page, so no more of theirs were opened. Try again tomorrow.")
+                off.insert(r.line)
+                continue
+            }
             results[r.key] = answer ?? .missed("its prices didn't save")
-            slow = answer == nil || complaint.contains("didn't load") && times >= 10 ? slow + 1 : 0     // a quiet refusal looks like this
-            if slow == 2, i + 1 < rooms.count { stopped = "Two sailings in a row didn't save, so the rest weren't opened. Try again later."; return }
+            // a quiet refusal looks like pages that open without prices
+            slow[r.line] = answer == nil || times >= 10 && complaint.contains("load") ? (slow[r.line] ?? 0) + 1 : 0
+            if slow[r.line] == 2, rooms[(i + 1)...].contains(where: { $0.line == r.line }) {
+                stopped.append("Two \(name) sailings in a row didn't save, so no more of theirs were opened. Try again later.")
+                off.insert(r.line)
+            }
         }
+        buzz()
     }
+
+    private func buzz() { UINotificationFeedbackGenerator().notificationOccurred(.success) }
 }
 
-struct PrincessRunView: View {
+struct CheckAllView: View {
     @ObservedObject var browser: QuoteBrowser
-    @StateObject private var run: PrincessRun
+    @StateObject private var run: CheckAllRun
     @Environment(\.dismiss) private var dismiss
 
     init(browser: QuoteBrowser, rooms: [RoomCheck]) {
         self.browser = browser
-        _run = StateObject(wrappedValue: PrincessRun(rooms))
+        _run = StateObject(wrappedValue: CheckAllRun(rooms))
     }
 
     var body: some View {
@@ -149,7 +175,7 @@ struct PrincessRunView: View {
                         .safeAreaInset(edge: .top, spacing: 0) { progress }
                 }
             }
-            .navigationTitle("Check all Princess")
+            .navigationTitle("Check all")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button(run.ended ? "Done" : "Stop") { dismiss() } } }
         }
@@ -161,7 +187,7 @@ struct PrincessRunView: View {
         return VStack(alignment: .leading, spacing: 6) {
             Text("\(i + 1) of \(run.rooms.count): \(run.rooms[i].ship), \(Day.short(run.rooms[i].sailDate))").font(.headline)
             ProgressView(value: Double(i), total: Double(run.rooms.count))
-            Text("Keep the app open. There's nothing to tap.").font(.subheadline).foregroundStyle(Color.secondary)
+            Text("Keep the app open. You don't need to watch.").font(.subheadline).foregroundStyle(Color.secondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading).padding().background(.bar)
     }
@@ -170,7 +196,7 @@ struct PrincessRunView: View {
         List {
             Section {
                 Text("Saved prices for \(run.saved) of \(run.rooms.count) sailings").font(.headline)
-                if let why = run.stopped { Label(why, systemImage: "exclamationmark.triangle").foregroundStyle(Color.watch) }
+                ForEach(run.stopped, id: \.self) { why in Label(why, systemImage: "exclamationmark.triangle").foregroundStyle(Color.watch) }
             }
             Section {
                 ForEach(run.rooms) { r in
@@ -201,16 +227,16 @@ struct RoomChecksView: View {
     var body: some View {
         let mine = store.rooms
         let today = Day.string(Date())
-        let due = mine.filter { $0.line == "PRINCESS" && $0.flagged == true && !checked($0, today) }.sorted { $0.sailDate < $1.sailDate }
+        let due = mine.filter { CheckAllRun.takes($0) && !checked($0, today) }.sorted { ($0.line, $0.sailDate) < ($1.line, $1.sailDate) }
         List {
             if let problem { Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(Color.watch) }
             if !due.isEmpty {
                 Section {
                     Button { all = due; checkingAll = true } label: {
-                        Label("Check all Princess (\(due.count))", systemImage: "play.circle.fill").font(.headline)
+                        Label("Check all (\(due.count))", systemImage: "play.circle.fill").font(.headline)
                     }
                 } footer: {
-                    Text("Opens each sailing that's due, one after another, and saves its prices. Keep the app open while it runs.")
+                    Text("Royal Caribbean, and any Princess that's due. Opens one sailing after another and saves its prices. Keep the app open until the phone buzzes.")
                 }
             }
             if !mine.isEmpty {
@@ -219,7 +245,7 @@ struct RoomChecksView: View {
                         Button { if let u = URL(string: r.url), browser.openPage(u, front: true) != nil { viewing = true } } label: { row(r, today) }
                     }
                 } footer: {
-                    Text("Princess: tap one and wait for the green note at the bottom of the page. There's nothing else to tap. Others: set the guests shown and go on to the room types. Prices are saved to the tracker by themselves.")
+                    Text("Or tap one and wait for the note on its page. If it opens a search page instead, set the guests shown and go on to the room types.")
                 }
             }
         }
@@ -233,11 +259,11 @@ struct RoomChecksView: View {
         .task {
             await load()
             #if DEBUG
-            if CommandLine.arguments.contains("princess") { all = store.rooms.filter { $0.line == "PRINCESS" }; checkingAll = true }
+            if CommandLine.arguments.contains("checkall") { all = store.rooms.filter(CheckAllRun.takes).sorted { ($0.line, $0.sailDate) < ($1.line, $1.sailDate) }; checkingAll = true }
             #endif
         }
         .fullScreenCover(isPresented: $checkingAll, onDismiss: { browser.closeAll(); Task { await load(); await store.refresh() } }) {
-            PrincessRunView(browser: browser, rooms: all)
+            CheckAllView(browser: browser, rooms: all)
         }
         .refreshable { await load() }
         .fullScreenCover(isPresented: $viewing, onDismiss: { browser.closeAll(); Task { await store.refresh() } }) {
