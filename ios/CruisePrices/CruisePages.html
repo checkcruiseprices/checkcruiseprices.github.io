@@ -3,7 +3,7 @@
 <!-- The app's Cruises list and cruise page, since 1.17 its Updates, and since 1.19 its Questions. Merging a change to this file publishes it: phones load the newest copy from the
      public site (CruisePages.swift). Raise "made" with every change. "needs" is the lowest app build that can run it: raise it
      when the page asks the app for something new. No client data in here; the app hands it over on the phone. -->
-<meta name="made" content="6"><meta name="needs" content="16">
+<meta name="made" content="7"><meta name="needs" content="16">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>
 :root{color-scheme:light dark;--bg:#f2f2f7;--card:#fff;--text:#000;--line:#c6c6c8;--muted:#6c6c70;--faint:#c4c4c7;--brand:#0e6e7c;--good:#127845;--watch:#995900;--press:#e5e5ea}
@@ -166,7 +166,7 @@ function listPage() {
   return [
     top,
     s || o ? "" : card([S.next && link("Key dates", `Next: ${S.next.name.toLowerCase()}, ${short(S.next.date)}`, () => app("push", {screen: "keydates"})),
-                   S.rooms.count && link("Rooms to check", S.rooms.waiting ? `${S.rooms.waiting} may have dropped` : "None waiting", () => app("push", {screen: "rooms"}), S.rooms.waiting ? "watch" : "m")]),
+                   S.rooms.count && link("Rooms to check", S.rooms.waiting ? `${S.rooms.waiting} to look at` : "Check all prices", () => app("push", {screen: "rooms"}), S.rooms.waiting ? "watch" : "m")]),
     section(o ? "Below what was paid" : "Reprice today", drops.map(listRow), Object.keys(sums).sort().map(k => money(sums[k], k)).join(" + ") + " below what was paid, for these rooms."),
     section("Booked", group("booked").map(listRow)),
     section("Watching", group("watching").map(listRow)),
@@ -363,12 +363,15 @@ function readUpdate(u) {
 
 const badgeTone = (u, t) => /^up |no change/i.test(t) ? (/^up /i.test(t) ? "watch" : "muted") : / less|down |new low|target|back on sale|same as|only /i.test(t) ? "good" : kindOf(u)[1];
 const icon = u => `<div class="icon t-${kindOf(u)[1]}" aria-hidden="true">${kindOf(u)[0]}</div>`;
+// An import update says what was open when it was sent. Only the Questions tab knows what still is, so these never say "needs you".
+const wasAsked = t => t.replace(/(\d+) needs? you/, (_, n) => `asked ${n} question${n === "1" ? "" : "s"}`);
+const wasOpen = {"Needs you": "Questions it asked", "Still waiting on you (from earlier emails)": "Asked earlier, still open at the time"};
 const plain = t => t.replace(/ — [^—]*$/, "").replace(/ · [^·]*#\s?\w+/g, "").replace(/^[^:]{3,30}: /, "");
 
 function updateRow(u) {
   const d = readUpdate(u), sail = (d.bits[0] || "").replace(/^\w+, /, ""), tone = badgeTone(u, d.badge || ""), price = onlyPrices.test(d.price || "");
   return `<button class="r go top" ${press(() => app("push", {update: u.id}))}>${icon(u)}<div class="l"><div class="s b" style="color:var(--${kindOf(u)[1]})">${esc(u.kind)}</div>
-    <div class="b">${esc(d.ship || cap(plain(u.title)))}</div>${sail ? `<div class="s m">${esc(sail)}</div>` : ""}${d.badge ? `<div class="s" style="color:var(--${tone})">${esc(d.badge)}</div>` : ""}</div>
+    <div class="b">${esc(d.ship || cap(wasAsked(plain(u.title))))}</div>${sail ? `<div class="s m">${esc(sail)}</div>` : ""}${d.badge ? `<div class="s" style="color:var(--${tone})">${esc(d.badge)}</div>` : ""}</div>
     <div class="v keep"><div class="s m">${esc(u.time)}</div>${price ? `<div class="b">${esc(d.price)}</div>` : ""}</div></button>`;
 }
 
@@ -386,7 +389,7 @@ const words = list => list.length ? `<div class="card note s">${list.map(n => `<
 
 function partOf(p) {
   if (p.kind === "facts") return section(p.title.replace(/ · whole cabin/, ""), p.rows.map(([n, v]) => fact(n, cap(v))), p.foot);
-  if (p.kind === "items") return section(p.title, p.rows.map(x => {
+  if (p.kind === "items") return section(wasOpen[p.title] || p.title, p.rows.map(x => {
     const [what, ...rest] = x.text.replace(/ \((row \d+[^)]*|[^)]*alerts to[^)]*)\)$/, "").split(" · ");
     return `<div class="r"><div class="l"><div class="b">${esc(what.replace(/^\[\w+\] /, ""))}</div>${rest.length ? `<div class="s m">${esc(rest.join(" · "))}</div>` : ""}${x.more.map(m => `<div class="s watch">${esc(m)}</div>`).join("")}${x.how ? `<div class="s m">Answer: ${esc(x.how)}</div>` : ""}</div></div>`;
   }), "");
@@ -403,7 +406,7 @@ function updatePage() {
   const guest = c && c.guest;
   return [
     `<div class="card head"><div class="kind">${icon(u)}<div class="b" style="color:var(--${kindOf(u)[1]})">${esc(u.kind)}</div><div class="s m">${esc(u.time)}</div></div>
-      <div class="ship">${esc(d.ship || cap(plain(u.title)))}</div>${sub.length ? `<div class="s">${esc(sub[0])}</div><div class="s m">${esc(sub.slice(1).join(" · "))}</div>` : ""}
+      <div class="ship">${esc(d.ship || cap(wasAsked(plain(u.title))))}</div>${sub.length ? `<div class="s">${esc(sub[0])}</div><div class="s m">${esc(sub.slice(1).join(" · "))}</div>` : ""}
       ${guest || res ? `<div class="s m">${esc([guest, res && res.replace("Res ", "Reservation ")].filter(Boolean).join(" · "))}</div>` : ""}
       ${d.price ? `<div class="s m" style="margin-top:14px">${esc(d.caption)}</div><div class="price">${d.was ? `<span class="was">${esc(d.was)}</span>` : ""}${esc(d.price)}</div>` : ""}
       ${d.badge ? `<div class="badge t-${tone}">${esc(d.badge)}</div>` : ""}</div>`,
