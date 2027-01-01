@@ -113,7 +113,7 @@ final class CheckAllRun: ObservableObject {
             if shown != nil { do { try await Task.sleep(for: .seconds(Self.pause)) } catch { return } }
             now = i
             #if DEBUG
-            let html = CommandLine.arguments.contains("-demo") ? Demo.checkedPage(i) : nil
+            let html = CommandLine.arguments.contains("-demo") && !CommandLine.arguments.contains("net") ? Demo.checkedPage(i) : nil
             #else
             let html: String? = nil
             #endif
@@ -185,7 +185,7 @@ struct CheckAllView: View {
     private var progress: some View {
         let i = run.now ?? 0
         return VStack(alignment: .leading, spacing: 6) {
-            Text("\(i + 1) of \(run.rooms.count): \(run.rooms[i].ship), \(Day.short(run.rooms[i].sailDate))").font(.headline)
+            if run.rooms.indices.contains(i) { Text("\(i + 1) of \(run.rooms.count): \(run.rooms[i].ship), \(Day.short(run.rooms[i].sailDate))").font(.headline) }
             ProgressView(value: Double(i), total: Double(run.rooms.count))
             Text("Keep the app open. You don't need to watch.").font(.subheadline).foregroundStyle(Color.secondary)
         }
@@ -221,8 +221,8 @@ struct RoomChecksView: View {
     @State private var loaded = false
     @State private var problem: String?
     @State private var viewing = false
-    @State private var checkingAll = false
-    @State private var all: [RoomCheck] = []
+    @State private var batch: Batch?
+    private struct Batch: Identifiable { let id = UUID(), rooms: [RoomCheck] }     // handed to the screen whole: a separate list could still be empty when it opens
 
     var body: some View {
         let mine = store.rooms
@@ -232,7 +232,7 @@ struct RoomChecksView: View {
             if let problem { Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(Color.watch) }
             if !due.isEmpty {
                 Section {
-                    Button { all = due; checkingAll = true } label: {
+                    Button { batch = Batch(rooms: due) } label: {
                         Label("Check all (\(due.count))", systemImage: "play.circle.fill").font(.headline)
                     }
                 } footer: {
@@ -256,14 +256,22 @@ struct RoomChecksView: View {
         }
         .navigationTitle("Rooms to check")
         .navigationBarTitleDisplayMode(.inline)
+        #if DEBUG
+        .task {                      // the button's own action, a moment after the list has settled. "net": a real page, Royal Caribbean only
+            guard CommandLine.arguments.contains("tap") else { return }
+            try? await Task.sleep(for: .seconds(4))
+            let net = CommandLine.arguments.contains("net")
+            batch = Batch(rooms: store.rooms.filter { CheckAllRun.takes($0) && (!net || $0.line == "RCCL") })
+        }
+        #endif
         .task {
             await load()
             #if DEBUG
-            if CommandLine.arguments.contains("checkall") { all = store.rooms.filter(CheckAllRun.takes).sorted { ($0.line, $0.sailDate) < ($1.line, $1.sailDate) }; checkingAll = true }
+            if CommandLine.arguments.contains("checkall") { batch = Batch(rooms: store.rooms.filter(CheckAllRun.takes).sorted { ($0.line, $0.sailDate) < ($1.line, $1.sailDate) }) }
             #endif
         }
-        .fullScreenCover(isPresented: $checkingAll, onDismiss: { browser.closeAll(); Task { await load(); await store.refresh() } }) {
-            CheckAllView(browser: browser, rooms: all)
+        .fullScreenCover(item: $batch, onDismiss: { browser.closeAll(); Task { await load(); await store.refresh() } }) {
+            CheckAllView(browser: browser, rooms: $0.rooms)
         }
         .refreshable { await load() }
         .fullScreenCover(isPresented: $viewing, onDismiss: { browser.closeAll(); Task { await store.refresh() } }) {
