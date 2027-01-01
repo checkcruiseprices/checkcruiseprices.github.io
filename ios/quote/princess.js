@@ -28,15 +28,6 @@ function pclAsk(question) {      // princess-state.js, in the page's own world
   });
 }
 
-// A ship's categories: {BA: {name, meta: "B"}}. The page keeps them for the last ship opened in any tab, so each ship's are
-// kept here too: with several tabs open, another one may replace them before this one is read.
-function pclCategories(ship) {
-  const key = `${ship.id}_${ship.version}`, mine = "ccp-categories-" + key;
-  const list = ((pclStored(localStorage, "categories") || {})[key] || {}).categories;
-  if (Array.isArray(list) && list.length) localStorage.setItem(mine, JSON.stringify(Object.fromEntries(list.map(c => [c.id, {name: c.name, meta: c.meta}]))));
-  return JSON.parse(localStorage.getItem(mine) || "{}");
-}
-
 // The link's note, kept for this tab because the site can drop it from the address
 function pclNote() {
   const m = /#ccp=([A-Z]{3})(?:_([A-Z]{2})_(\d{4}-\d\d-\d\d)_(\d))?$/.exec(location.hash);
@@ -84,7 +75,6 @@ async function readPrincess() {
   const d8 = x => `${String(x).slice(0, 4)}-${String(x).slice(4, 6)}-${String(x).slice(6, 8)}`;
   const search = () => { location.replace("/cruise-search/results/?resType=C" + note.hash); return {busy: "That voyage number is for another sailing. Finding the right one…"}; };
   if (!s || !v || !v.ship || !Array.isArray(s.allAvailableMetasSubMetas)) return note.ship && ++pclLooks > PCL_PATIENCE ? search() : {wait: true};
-  const byId = pclCategories(v.ship);
   // the stored sailing must be the one in the address (it is replaced a moment after the page opens)
   const q = new URLSearchParams(location.search), voyage = q.get("voyageCode"), tour = q.get("tourCode");
   const id = String(s.id || ""), guests = Number(s.guestCount) || 0;
@@ -103,12 +93,12 @@ async function readPrincess() {
     const sum = f.each.length >= guests && f.each.slice(0, guests).every(x => x > 0) ? f.each.slice(0, guests).reduce((a, b) => a + b, 0) : 0;
     return money(Math.abs(sum / guests - f.pp) <= 1 ? sum : f.pp * guests);
   };
-  const {cats = {}} = await pclAsk({voyage: id});
+  const {cats = {}, byId = {}} = await pclAsk({voyage: id});
   // the price list and the prices on screen must be from the same moment
   const shown = s.allAvailableMetasSubMetas.flatMap(m => m.subMetas || []).filter(t => !t.isSoldOut).map(t => Number((t.category || {}).averageGuestPrice || t.price) || 0).filter(x => x > 0);
   if (!shown.length) return s.allAvailableMetasSubMetas.some(m => (m.subMetas || []).length) ? {error: "every room type on this page is sold out for this party"} : {wait: true};
   const on = Object.entries(cats).filter(([, x]) => x.fare);
-  if (!on.length || !on.every(([c]) => byId[c]) || !shown.every(pp => on.some(([, x]) => x.fare.pp === pp)))
+  if (!on.length || !on.every(([c]) => byId[c] && byId[c].meta) || !shown.every(pp => on.some(([, x]) => x.fare.pp === pp)))
     return ++pclLooks < PCL_PATIENCE ? {wait: true} : {error: "this page's price list didn't load. Reload this page (⌘R)"};
   pclLooks = 0;
   const rows = on.map(([c, x]) => ({cabin: byId[c].meta, code: "CAT", name: byId[c].name, category: c, guarantee: x.gty, room_total: total(x.fare),

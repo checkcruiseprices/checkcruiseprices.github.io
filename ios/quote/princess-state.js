@@ -41,7 +41,9 @@
         x[kind] = {pp, each: (c.guests || []).map(g => Number(g.fare) || 0)};
       }
     }
-    return {cats, n: (cruise.pricing.fares || []).length};
+    const ship = (s.getState().stateroomLocation || {}).deckData || {}, byId = {};      // this ship's categories: BA is a Balcony (B)
+    for (const c of ship.categories || []) byId[c.id] = {name: String(c.name || c.id), meta: String(c.meta || "")};
+    return {cats, byId};
   }
 
   // Every sailing of one ship: [voyage, "20270511", days]
