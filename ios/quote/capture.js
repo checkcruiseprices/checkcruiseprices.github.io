@@ -2,7 +2,8 @@
 // them to background.js for the bridge. It never loads anything from the cruise line itself: it only reads the data
 // the page you're looking at already arrived with (the Next.js payload in the page's own <script> tags).
 
-const LINE = location.hostname.includes("celebrity") ? "CELEBRITY" : location.hostname.includes("carnival") ? "CARNIVAL" : "RCCL";
+const LINE = location.hostname.includes("celebrity") ? "CELEBRITY" : location.hostname.includes("carnival") ? "CARNIVAL" :
+  location.hostname.includes("princess") ? "PRINCESS" : "RCCL";
 const QUAL_FLAGS = ["r0b", "r0q", "r0r", "r0s", "r0t"];      // r0r = residency, r0s = senior, others = military/police…
 let lastHref = "";
 
@@ -162,11 +163,14 @@ async function send(c) {
     badge("Capture: the extension was updated — reload this page (⌘R)", "#B7791F");
     return false;
   }
-  const who = `${c.adults} ${c.line === "CARNIVAL" ? "guest" : "adult"}${c.adults === 1 ? "" : "s"}` + (c.children ? ` + ${c.children} child` : "");
+  const who = `${c.adults} ${["CARNIVAL", "PRINCESS"].includes(c.line) ? "guest" : "adult"}${c.adults === 1 ? "" : "s"}` + (c.children ? ` + ${c.children} child` : "");
   const on = c.quals.split(" | ")[0].includes("=y") || /(?:^|&)r0k=/.test(c.quals.split(" | ")[1] || "");
   const disc = !on ? "" : c.line === "RCCL" ? " · with special rates" : " · with special rates (not matched yet)";
   const what = c.line === "CARNIVAL" ? ` ${c.subtypes[0].cabin.toLowerCase()}` : "";
-  if (res && res.ok) badge(`Captured ✓ ${res.added}${what} prices · ${c.ship_code} ${c.sail_date} · ${who}${disc}`, "#1E7B4F");
+  const cur = c.line === "PRINCESS" ? (/cur=([A-Z]+)/.exec(c.quals) || [])[1] : "";
+  const tip = c.line !== "PRINCESS" ? "" : (cur === "USD" ? "" : ` · ${cur}`) +
+    (c.quals.includes("page=all") ? " · every category saved, nothing to click" : " · room types only: reload this page (⌘R) for every category");
+  if (res && res.ok) badge(`Captured ✓ ${res.added}${what} prices · ${c.ship_code} ${c.sail_date} · ${who}${disc}${tip}`, "#1E7B4F");
   else {
     const why = (res && res.error) || "no answer";
     badge("Capture failed: " + why + " — will retry in 10 seconds (details in the extension's panel)", "#B83232");
@@ -189,6 +193,25 @@ async function checkCarnival() {
   if (!(await send(r.capture))) lastCarnival = "";     // failed → try again on the next tick
 }
 
+// Princess moves between steps without a full page load: capture each new set of prices once, and only after two looks in a
+// row agree (the page fills its prices in as it loads).
+let lastPrincess = "", seenPrincess = "", lookingPrincess = false;
+async function checkPrincess() {
+  if (Date.now() < holdUntil || lookingPrincess) return;
+  lookingPrincess = true;
+  try {
+    const r = await readPrincess();
+    if (r.wait) return;
+    if (r.busy) return badge(r.busy, "#0B3D5C");
+    if (r.error) return badge("Capture: " + r.error, "#B7791F");
+    const sig = JSON.stringify([r.capture.quals, r.capture.adults, r.capture.subtypes.map(s => [s.category, s.room_total, s.refundability])]);
+    if (sig === lastPrincess) return;
+    if (sig !== seenPrincess) { seenPrincess = sig; return; }
+    lastPrincess = sig;
+    if (!(await send(r.capture))) lastPrincess = "";     // failed → try again on the next tick
+  } finally { lookingPrincess = false; }
+}
+
 let ticker = null;
 async function check() {
   // The extension was reloaded or updated: this copy of the script is cut off from it (chrome.runtime is gone).
@@ -198,6 +221,7 @@ async function check() {
     return badge("Capture: the extension was updated — reload this page (⌘R)", "#B7791F");
   }
   if (LINE === "CARNIVAL") return checkCarnival();
+  if (LINE === "PRINCESS") return checkPrincess();
   if (location.href === lastHref) return;
   lastHref = location.href;
   if (!location.pathname.includes("/room-selection/type-and-subtype")) return;

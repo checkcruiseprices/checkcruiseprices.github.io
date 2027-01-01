@@ -16,6 +16,7 @@ final class Store: ObservableObject {
     @Published var updatesError: String?
     @Published var goTo: String?                // a tab another screen asks for
     @Published var rooms: [RoomCheck] = []
+    @Published var check: PageToCheck?          // a tapped alert: a sailing to open so its prices are saved
     @Published private var readUpTo = UserDefaults.standard.string(forKey: "updatesRead") ?? ""      // the newest one seen
     private(set) var demo = false
 
@@ -121,12 +122,13 @@ final class Store: ObservableObject {
         }
     }
 
-    /// Picked rooms whose exact price only shows on the cruise line's page: the ones on cruises shown here
+    /// Picked rooms whose exact price only shows on the cruise line's page: the ones on cruises shown here, and every Princess
+    /// booking, because the tracker has no other way to price those
     @discardableResult
     func roomChecks() async throws -> [RoomCheck] {
         if demo { return rooms }
         let all = try await guarded { try API.decode(API.RoomList.self, try await API.call("rooms")).queue }
-        rooms = all.filter { r in cruises.contains(where: r.matches) }
+        rooms = all.filter { r in r.line == "PRINCESS" || cruises.contains(where: r.matches) }
         return rooms
     }
 
