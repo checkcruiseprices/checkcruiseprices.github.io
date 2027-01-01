@@ -19,9 +19,9 @@ WORDS = {
                  ("check it opens normally in a tab of your own.", "check it opens normally in Safari.")],
     "content.js": [("reload the page (⌘R)", "tap reload")],
     "capture.js": [("the extension was updated — reload this page (⌘R)", "tap reload"), ("reload this page (⌘R) to read its prices", "tap reload to read its prices"),
-                   ("reload this page (⌘R) for every category", "tap reload for every category"),
                    ("(details in the extension's panel)", "")],
-    "princess.js": [("Reload this page (⌘R)", "Tap reload")],
+    "princess.js": [("didn't load. Reload this page (⌘R)\"} : {busy", "didn't load. Tap reload\"} : {busy"),
+                    ("price list didn't load. Reload this page (⌘R)", "price list didn't load. Tap reload")],
 }
 
 

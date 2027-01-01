@@ -168,8 +168,7 @@ async function send(c) {
   const disc = !on ? "" : c.line === "RCCL" ? " · with special rates" : " · with special rates (not matched yet)";
   const what = c.line === "CARNIVAL" ? ` ${c.subtypes[0].cabin.toLowerCase()}` : "";
   const cur = c.line === "PRINCESS" ? (/cur=([A-Z]+)/.exec(c.quals) || [])[1] : "";
-  const tip = c.line !== "PRINCESS" ? "" : (cur === "USD" ? "" : ` · ${cur}`) +
-    (c.quals.includes("page=all") ? " · every category saved, nothing to click" : " · room types only: reload this page (⌘R) for every category");
+  const tip = c.line !== "PRINCESS" ? "" : (cur === "USD" ? "" : ` · ${cur}`) + " · every category saved, nothing to click";
   if (res && res.ok) badge(`Captured ✓ ${res.added}${what} prices · ${c.ship_code} ${c.sail_date} · ${who}${disc}${tip}`, "#1E7B4F");
   else {
     const why = (res && res.error) || "no answer";

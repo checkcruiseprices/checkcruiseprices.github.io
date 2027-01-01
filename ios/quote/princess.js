@@ -10,7 +10,7 @@
 // loads the page once more. Other tabs are left alone.
 
 const PCL_KEY = "pcl-ube-search-US-", PCL_NOTE = "ccp-note";
-const PCL_PATIENCE = 8;          // looks (1.5 seconds each) at a page whose full price list doesn't show up, before settling for less
+const PCL_PATIENCE = 12;         // looks (1.5 seconds each) at a page whose price list doesn't show up, before saying so
 let pclLooks = 0;
 
 function pclStored(store, name) {
@@ -26,6 +26,15 @@ function pclAsk(question) {      // princess-state.js, in the page's own world
     window.postMessage({ccp: "read-princess", id, ...question}, location.origin);
     setTimeout(() => done({error: "no answer from the page"}), 1000);
   });
+}
+
+// A ship's categories: {BA: {name, meta: "B"}}. The page keeps them for the last ship opened in any tab, so each ship's are
+// kept here too: with several tabs open, another one may replace them before this one is read.
+function pclCategories(ship) {
+  const key = `${ship.id}_${ship.version}`, mine = "ccp-categories-" + key;
+  const list = ((pclStored(localStorage, "categories") || {})[key] || {}).categories;
+  if (Array.isArray(list) && list.length) localStorage.setItem(mine, JSON.stringify(Object.fromEntries(list.map(c => [c.id, {name: c.name, meta: c.meta}]))));
+  return JSON.parse(localStorage.getItem(mine) || "{}");
 }
 
 // The link's note, kept for this tab because the site can drop it from the address
@@ -73,6 +82,7 @@ async function readPrincess() {
   if (!/\/cruise-search\/stateroom-type/.test(location.pathname)) return {wait: true};
   const s = pclStored(sessionStorage, "currentBookingSession"), cr = s && s.currentCruise, v = cr && cr.voyage;
   if (!s || !v || !v.ship || !Array.isArray(s.allAvailableMetasSubMetas)) return {wait: true};
+  const byId = pclCategories(v.ship);
   // the stored sailing must be the one in the address (it is replaced a moment after the page opens)
   const q = new URLSearchParams(location.search), voyage = q.get("voyageCode"), tour = q.get("tourCode");
   const id = String(s.id || ""), guests = Number(s.guestCount) || 0;
@@ -83,10 +93,6 @@ async function readPrincess() {
   const cur = line[1];
   if (note.cur && note.cur !== cur) return pclSwitch(note, cur);
 
-  const all = pclStored(localStorage, "categories") || {};
-  const list = ((all[`${v.ship.id}_${v.ship.version}`] || {}).categories || []);    // this ship's categories: id, name, meta, subMeta
-  const inType = code => list.filter(c => String(c.meta) + String(c.subMeta) === code).map(c => c.id);
-  const byId = Object.fromEntries(list.map(c => [c.id, c]));
   const d8 = x => `${String(x).slice(0, 4)}-${String(x).slice(4, 6)}-${String(x).slice(6, 8)}`;
   const money = x => Math.round(x * 100) / 100;
   // The page shows a rounded average per person; each guest's own fare adds up to the exact total
@@ -94,30 +100,16 @@ async function readPrincess() {
     const sum = f.each.length >= guests && f.each.slice(0, guests).every(x => x > 0) ? f.each.slice(0, guests).reduce((a, b) => a + b, 0) : 0;
     return money(Math.abs(sum / guests - f.pp) <= 1 ? sum : f.pp * guests);
   };
-  const st = await pclAsk({voyage: id}), cats = st.cats || {};
-  const rows = [], sold = [];
-  let agree = Object.keys(cats).length > 0;
-  for (const m of s.allAvailableMetasSubMetas) for (const t of m.subMetas || []) {
-    const gty = /GUAR$/.test(t.id), lead = t.category || {}, pp = Number(lead.averageGuestPrice || t.price) || 0;
-    if (t.isSoldOut) { if (!gty) sold.push(`${t.id}=${inType(t.id).join("+")}`); continue; }
-    if (!(pp > 0)) continue;
-    const own = Object.entries(cats).filter(([c, x]) => x.fare && x.fare.pp === pp);
-    if (!own.length) agree = false;                       // the list and the screen must be from the same moment
-    rows.push({cabin: m.id, code: t.id, name: t.nameAEM || t.name, category: "T:" + t.id, guarantee: gty, room_total: money(pp * guests), per_person: pp,
-      fare_code: gty || !inType(t.id).length ? "" : "cats:" + inType(t.id).join(","), refundability: ""});
-  }
-  if (!rows.length) return sold.length ? {error: "every room type on this page is sold out for this party"} : {wait: true};
-  if (!agree && ++pclLooks < PCL_PATIENCE) return {wait: true};
-  if (agree) {
-    pclLooks = 0;
-    for (const [c, x] of Object.entries(cats)) {
-      if (!x.fare) continue;
-      const extra = ["plus", "premier"].filter(k => x[k]).map(k => `${k}=${total(x[k])}`).join(",");
-      rows.push({cabin: (byId[c] || {}).meta || c[0], code: "CAT", name: (byId[c] || {}).name || c, category: c, guarantee: x.gty, room_total: total(x.fare),
-        per_person: money(total(x.fare) / guests), fare_code: "", refundability: extra});
-    }
-  }
+  const {cats = {}} = await pclAsk({voyage: id});
+  // the price list and the prices on screen must be from the same moment
+  const shown = s.allAvailableMetasSubMetas.flatMap(m => m.subMetas || []).filter(t => !t.isSoldOut).map(t => Number((t.category || {}).averageGuestPrice || t.price) || 0).filter(x => x > 0);
+  if (!shown.length) return s.allAvailableMetasSubMetas.some(m => (m.subMetas || []).length) ? {error: "every room type on this page is sold out for this party"} : {wait: true};
+  const on = Object.entries(cats).filter(([, x]) => x.fare);
+  if (!on.length || !on.every(([c]) => byId[c]) || !shown.every(pp => on.some(([, x]) => x.fare.pp === pp)))
+    return ++pclLooks < PCL_PATIENCE ? {wait: true} : {error: "this page's price list didn't load. Reload this page (⌘R)"};
+  pclLooks = 0;
+  const rows = on.map(([c, x]) => ({cabin: byId[c].meta, code: "CAT", name: byId[c].name, category: c, guarantee: x.gty, room_total: total(x.fare),
+    per_person: money(total(x.fare) / guests), fare_code: "", refundability: ["plus", "premier"].filter(k => x[k]).map(k => `${k}=${total(x[k])}`).join(",")}));
   return {capture: {line: "PRINCESS", ship_code: v.ship.id, sail_date: d8(v.sailDate || cr.startDate), adults: guests, children: 0,
-    quals: `voyage=${id},cur=${cur},nights=${Number(v.duration) || 0},page=${agree ? "all" : "type"} | soldout:${sold.join(";")}`,
-    subtypes: rows}};
+    quals: `voyage=${id},cur=${cur},nights=${Number(v.duration) || 0},page=all`, subtypes: rows}};
 }
