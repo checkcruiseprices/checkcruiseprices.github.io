@@ -40,7 +40,6 @@
   .saved b.total { display:block; font-size:42px; line-height:1.1; letter-spacing:-1px; color:var(--navy); font-variant-numeric:tabular-nums; }
   .saved dl { display:flex; flex-wrap:wrap; gap:6px 28px; margin:12px 0 0; font-size:14px; }
   .saved dl div { display:flex; gap:6px; } .saved dt { order:2; color:#47616E; } .saved dd { margin:0; font-weight:700; }
-  .saved .real { border-top:1px solid #B9DDD9; margin:14px 0 0; padding-top:12px; font-size:15px; } .saved .real b { font-size:20px; color:var(--navy); }
   [hidden] { display:none !important; }
   footer { padding:16px 28px 24px; border-top:1px solid var(--line); font-size:12px; color:var(--muted); }
   footer a, main a:not(.btn) { color:var(--teal); }
@@ -163,7 +162,7 @@ async function repricePage() {
   });
 }
 
-// Live counter of price drops found, and money confirmed saved: totals only, from the bridge (?action=savings). Hidden until real numbers arrive; refreshed every 5 minutes.
+// Live counter of price drops found: totals only, from the bridge (?action=savings). Hidden until real numbers arrive; refreshed every 5 minutes.
 function savedCounter() {
   const box = document.getElementById("saved"), usd = n => "$" + Math.floor(n).toLocaleString("en-US");
   let shown = 0;
@@ -178,7 +177,6 @@ function savedCounter() {
       requestAnimationFrame(step);
       document.getElementById("savedPublic").textContent = usd(r.public.found);
       document.getElementById("savedClients").textContent = usd(r.clients.found);
-      document.getElementById("savedReal").textContent = usd(r.total);
     } catch (e) {}                                   // no counter is better than a wrong one
   };
   load(); setInterval(() => { if (!document.hidden) load(); }, 300000);
@@ -198,8 +196,7 @@ function savedCounter() {
       <p><a class="btn" href="${FORM}">Start watching my cruise</a></p>`);
     main.insertAdjacentHTML("afterbegin", `<section class="saved" id="saved" hidden><b class="total" id="savedTotal" role="img"></b>in price drops found so far
       <dl><div><dt>for people using our free alerts</dt><dd id="savedPublic"></dd></div>
-      <div><dt>on our travel clients' bookings</dt><dd id="savedClients"></dd></div></dl>
-      <p class="real"><b id="savedReal"></b> confirmed saved so far</p></section>`);
+      <div><dt>on our travel clients' bookings</dt><dd id="savedClients"></dd></div></dl></section>`);
     savedCounter();
     return;
   }
