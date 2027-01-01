@@ -17,6 +17,15 @@
       "category": "travel",
       "versions": [
         {
+          "version": "1.21",
+          "buildVersion": "22",
+          "date": "2027-01-01",
+          "localizedDescription": "New app icon.",
+          "downloadURL": "https://checkcruiseprices.github.io/app/CruisePrices-1.21.ipa",
+          "size": 1216211,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "1.20",
           "buildVersion": "21",
           "date": "2027-01-01",
