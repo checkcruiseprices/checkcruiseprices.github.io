@@ -7,7 +7,7 @@ function page(url) { return String(url || "").startsWith(self.location.origin + 
 self.addEventListener("push", e => {
   let n = {};
   try { n = e.data.json().notification || {}; } catch (err) { /* the default below */ }
-  e.waitUntil(self.registration.showNotification(n.title || "Cruise update", {body: n.body || "Open Cruise Prices to see it.", icon: "logo-512.png", data: {page: page(n.navigate)}}));
+  e.waitUntil(self.registration.showNotification(n.title || "Cruise update", {body: n.body || "Open Cruise Prices to see it.", icon: "alerts-512.png", data: {page: page(n.navigate)}}));
 });
 self.addEventListener("notificationclick", e => {
   e.notification.close();
