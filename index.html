@@ -6,6 +6,12 @@
 <title>Check Cruise Prices</title>
 <meta name="description" content="Free price-drop alerts for your cruise.">
 <meta name="referrer" content="no-referrer">
+<link rel="icon" href="/brand/mark.svg" type="image/svg+xml">
+<link rel="alternate icon" href="/brand/favicon-64.png" type="image/png">
+<link rel="apple-touch-icon" href="/brand/apple-touch-180.png">
+<meta property="og:title" content="Check Cruise Prices">
+<meta property="og:description" content="Free price-drop alerts for your cruise.">
+<meta property="og:image" content="https://checkcruiseprices.github.io/brand/share-1200x630.jpg">
 <style>
   :root { --navy:#0B3D5C; --teal:#0E6E7C; --mint:#7FE3DD; --ink:#18202B; --muted:#5B6B7A; --line:#E3E9EE; --bg:#EEF3F6;
           --green:#1E7F4F; --amber:#9A5B00; }
@@ -15,7 +21,8 @@
   .wrap { max-width:600px; margin:24px auto; padding:0 16px; }
   .card { background:#fff; border-radius:14px; overflow:hidden; }
   header { background:var(--navy); background-image:linear-gradient(120deg,#072A42 0%,var(--navy) 45%,var(--teal) 100%);
-           padding:22px 28px; color:#fff; }
+           padding:20px 28px; color:#fff; display:flex; align-items:center; gap:14px; }
+  header img { width:56px; height:56px; flex:none; }
   header .name { font-size:22px; font-weight:800; letter-spacing:-.3px; }
   header .name span { color:var(--mint); }
   header .tag { font-size:13px; color:#CFE3EC; }
@@ -47,7 +54,7 @@
 </head>
 <body>
 <div class="wrap"><div class="card">
-  <header><div class="name">Check Cruise <span>Prices</span></div><div class="tag">Free price-drop alerts for your cruise</div></header>
+  <header><img src="/brand/mark.svg" alt=""><div><div class="name">Check Cruise <span>Prices</span></div><div class="tag">Free price-drop alerts for your cruise</div></div></header>
   <main id="main">
     <div class="spinner"></div><p class="muted">One moment…</p>
   </main>
