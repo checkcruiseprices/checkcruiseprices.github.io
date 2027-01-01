@@ -41,7 +41,7 @@ button:hover{background:#ff8063}
 .move{background:var(--foam);border-radius:10px;padding:13px 16px;font-size:16px}
 .err{color:#a3200a;font-weight:600}
 .saved{margin-top:36px;display:flex;flex-wrap:wrap;align-items:center;gap:14px 40px;border-top:1.5px solid #3c7d92;padding-top:28px}.saved .total{display:block;font-size:clamp(44px,7vw,64px);font-weight:800;line-height:1;letter-spacing:-.02em;color:#fff;font-variant-numeric:tabular-nums}
-.saved dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:17px}.saved dt{color:inherit}.saved dd{order:0;text-align:right;color:#fff}
+.saved dl{display:grid;grid-template-columns:auto 1fr;gap:4px 0;font-size:17px}.saved dt{color:inherit;padding-left:12px}.saved dd{order:0;text-align:right;color:#fff}
 .steps{display:grid;gap:28px;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));margin-top:28px}
 .steps h3{margin-bottom:8px}
 .two{display:grid;gap:clamp(24px,5vw,64px);grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))}
@@ -111,8 +111,8 @@ dl{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr);gap:7px 14px;m
   <div><h3>You hear from me if it drops</h3><p>The email gives the new price, what it includes, and who to contact about it.</p></div>
   <div><h3>You ask for the lower fare</h3><p>Before final payment, many bookings can be repriced or given onboard credit. It depends on the line, your fare and what's still available, so it isn't guaranteed.</p></div>
 </div>
-<div class="saved" id="saved" hidden><p><b class="total" id="savedTotal" role="img"></b>saved on cruises so far</p>
-  <dl><dd id="savedPublic"></dd><dt>by people using my free price alerts</dt><dd id="savedClients"></dd><dt>on my travel clients' bookings</dt></dl></div>
+<div class="saved" id="saved" hidden><p><b class="total" id="savedTotal" role="img"></b>in price drops found so far</p>
+  <dl><dd id="savedPublic"></dd><dt>for people using my free price alerts</dt><dd id="savedClients"></dd><dt>on my travel clients' bookings</dt></dl></div>
 </div></section>
 
 <section class="band sea deep"><div class="in two">
@@ -189,21 +189,21 @@ $('f').addEventListener('submit',async e=>{e.preventDefault();
 }
 </script>
 <script>
-// Live savings counter: totals only, from the bridge (?action=savings). Hidden until real numbers arrive; refreshed every 5 minutes.
+// Live counter of price drops found: totals only, from the bridge (?action=savings). Hidden until real numbers arrive; refreshed every 5 minutes.
 {
   const box = document.getElementById("saved"), usd = n => "$" + Math.floor(n).toLocaleString("en-US");
   let shown = 0;
   const load = async () => {
     try {
       const r = await (await fetch("https://script.google.com/macros/s/AKfycbxam4-p1bRYMHGRMrJpTtb6AX9nedK7600hUHAcIf9jHfEB8RnOgf8NcQTLMVfjExlU/exec" + "?action=savings", {credentials: "omit"})).json();
-      if (!r.ok || !(r.total >= 1)) return;
+      if (!r.ok || !(r.found >= 1)) return;
       const from = shown, start = performance.now(), calm = matchMedia("(prefers-reduced-motion: reduce)").matches, n = document.getElementById("savedTotal");
-      shown = r.total; box.hidden = false;
-      n.setAttribute("aria-label", usd(r.total));
-      const step = t => { const k = calm ? 1 : Math.min(1, Math.max(0, (t - start) / 1200)); n.textContent = usd(from + (r.total - from) * (1 - (1 - k) ** 3)); if (k < 1) requestAnimationFrame(step); };
+      shown = r.found; box.hidden = false;
+      n.setAttribute("aria-label", usd(r.found));
+      const step = t => { const k = calm ? 1 : Math.min(1, Math.max(0, (t - start) / 1200)); n.textContent = usd(from + (r.found - from) * (1 - (1 - k) ** 3)); if (k < 1) requestAnimationFrame(step); };
       requestAnimationFrame(step);
-      document.getElementById("savedPublic").textContent = usd(r.public.saved);
-      document.getElementById("savedClients").textContent = usd(r.clients.saved);
+      document.getElementById("savedPublic").textContent = usd(r.public.found);
+      document.getElementById("savedClients").textContent = usd(r.clients.found);
     } catch (e) {}                                   // no counter is better than a wrong one
   };
   load(); setInterval(() => { if (!document.hidden) load(); }, 300000);
