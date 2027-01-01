@@ -3,7 +3,7 @@
 <!-- The app's Cruises list and cruise page, since 1.17 its Updates, and since 1.19 its Questions. Merging a change to this file publishes it: phones load the newest copy from the
      public site (CruisePages.swift). Raise "made" with every change. "needs" is the lowest app build that can run it: raise it
      when the page asks the app for something new. No client data in here; the app hands it over on the phone. -->
-<meta name="made" content="5"><meta name="needs" content="16">
+<meta name="made" content="6"><meta name="needs" content="16">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>
 :root{color-scheme:light dark;--bg:#f2f2f7;--card:#fff;--text:#000;--line:#c6c6c8;--muted:#6c6c70;--faint:#c4c4c7;--brand:#0e6e7c;--good:#127845;--watch:#995900;--press:#e5e5ea}
@@ -31,7 +31,8 @@ button.r:active{background:var(--press)}button:disabled{opacity:.4}
 .head{padding:14px 16px}.head>div+div{margin-top:4px}
 .stats{display:flex;flex-wrap:wrap;gap:6px 22px;padding-top:8px}
 .fact .v{color:var(--muted)}.fact .brand{color:var(--brand)}
-.top{align-items:flex-start}.top.go::after{align-self:center}.keep{flex:none;white-space:nowrap}
+.top{align-items:flex-start}.top.go::after{align-self:center}.keep{flex:none;white-space:nowrap}.v.st{max-width:50%}.st .s{white-space:normal}
+.seg{display:flex;gap:2px;padding:2px;border-radius:10px;background:var(--press)}.seg button{flex:1;min-height:40px;border:0;border-radius:8px;font:inherit;font-size:.88em;font-weight:500;color:inherit;background:none}.seg .on{font-weight:600;background:var(--card);box-shadow:0 1px 3px #0003}
 .empty{text-align:center;padding:18vh 24px;color:var(--muted)}.empty b{display:block;color:var(--text);font-size:1.2em;margin-bottom:6px}
 .icon{flex:none;align-self:flex-start;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:16px;line-height:1;color:var(--tone);background:color-mix(in srgb,var(--tone) 16%,transparent)}
 .t-good{--tone:var(--good)}.t-watch{--tone:var(--watch)}.t-brand{--tone:var(--brand)}.t-muted{--tone:var(--muted)}
@@ -88,15 +89,18 @@ const listRoom = c => {
   return c.category ? `${type} (${c.category})` : type;
 };
 
+// The day of a price that's older than yesterday's check (Princess is only priced when its page is opened)
+const asOf = c => { const d = (c.history || []).at(-1)?.d, n = d && !(c.signal && c.exact_today) ? until(d) : null; return n !== null && n < -1 ? d : ""; };
+
 function listStatus(c) {
   const x = c.x, d = (t, cls = "m") => `<div class="s ${cls}">${esc(t)}</div>`;
   if (c.stopped || c.past) return d(c.stopped ? "Stopped" : "Sailed");
-  if (x.saving) return d(`${money(x.saving, c.currency)} less`, "good b");
+  if (x.saving) return d(`${money(x.saving, c.currency)} less`, "good b") + (asOf(c) ? d(`As of ${short(asOf(c))}`) : "");
   if (x.maybeSaving) return d("Check room", "watch b");
   if (x.roomPrice == null && c.price == null) {
     if (x.checkedRoom) return d(`${x.checkedRoom.similar ? "Similar," : "As of"} ${short(x.checkedRoom.day)}`);
     if (x.otherBalcony) return d("Check room", "watch b");
-    return d(c.sold_out ? "Not on sale" : "Not priced yet");
+    return d(c.sold_out ? "Not on sale" : c.other && !c.confirmed ? "Not confirmed" : "Not priced yet");
   }
   if (x.reachedTarget) return d("At your target", "good b");
   if (c.signal && x.roomPrice == null) return d(`Lowest ${c.price_type}`);
@@ -108,10 +112,34 @@ function listRow(c) {
   const x = c.x, p = x.roomPrice ?? c.price ?? x.checkedRoom?.total, left = until(c.final_payment);
   const due = c.booked === "deposit" && !c.stopped && !c.closed && left !== null && left >= 0 && left <= 30;
   const paid = c.paid != null ? `Paid ${money(c.paid, c.currency)}` : c.target != null ? `Target ${money(c.target, c.currency)}` : watching(c) ? "Not booked" : "Paid: not given";
-  return `<button class="r go top" ${press(() => app("push", {screen: "cruise", row: c.row}))}><div class="l"><div class="b">${esc(c.ship)}</div><div class="s">${esc(long(c.sail))}</div>
+  return `<button class="r go top" ${press(() => app("push", {screen: "cruise", row: c.row}))}><div class="l"><div class="b">${esc(c.ship || "Unfinished sign-up")}</div><div class="s">${esc(long(c.sail))}</div>
     <div class="s m">${esc(listName(c))}</div><div class="s m">${esc(listNumber(c))}</div><div class="s m">${esc(listRoom(c))}</div>
     ${due ? `<div class="f b watch">Final payment ${away(c.final_payment)}${c.final_payment_estimated ? " (estimate)" : ""}</div>` : ""}</div>
-    <div class="v keep"><div class="b ${p == null ? "m" : ""}">${p == null ? "No price" : money(p, c.currency)}</div><div class="s m">${esc(paid)}</div>${listStatus(c)}</div></button>`;
+    <div class="v keep st"><div class="b ${p == null ? "m" : ""}">${p == null ? "No price" : money(p, c.currency)}</div><div class="s m">${esc(paid)}</div>${listStatus(c)}</div></button>`;
+}
+
+// Someone else's sign-up arrives marked stopped, so the app itself leaves it out of reminders, key dates and room checks. This puts
+// back what that hid, by the same rules as Models.swift.
+function wake(c) {
+  if (!c.other) return;
+  c.stopped = !!c.other_stopped;
+  const x = c.x, w = watching(c), live = !c.stopped && !c.past, two = ["Neighborhood Balcony", "Ocean View Balcony"], note = c.note || "";
+  const less = p => !w && c.comparable && !c.closed && live && c.paid != null && p != null && c.paid - p >= 1 ? c.paid - p : null;
+  x.saving = less(x.roomPrice);
+  x.maybeSaving = c.signal && x.roomPrice == null ? less(c.price) : null;
+  x.reachedTarget = w && live && c.target != null && c.price != null && c.price <= c.target;
+  x.otherBalcony = c.price == null && live && !c.sold_out && / Balcony$/.test(c.price_type) && two.find(t => t !== c.price_type && c.others[t] != null) || null;
+  if (x.otherBalcony && x.roomPrice == null && c.rooms_day) {
+    const own = (c.rooms || []).filter(r => r.own === "category"), like = own.length ? own : (c.rooms || []).filter(r => r.own === "type");
+    if (like.length) x.checkedRoom = {total: Math.min(...like.map(r => r.total)), day: c.rooms_day, similar: !own.length && !!c.category};
+  }
+  x.group = !live ? "done" : x.saving ? "reprice" : w ? "watching" : c.closed ? "closed" : "booked";
+  x.notice = c.stopped ? (!note || c.sold_out ? "Alerts are stopped." : `Stopped: ${note}`)
+    : !c.confirmed ? "Waiting for the email address to be confirmed."
+    : c.sold_out ? (note.includes("· sailing ") ? "The whole sailing shows sold out, so there's no public price today." : note.includes("· gone ") ? "The cruise line isn't listing this sailing right now."
+      : note.includes("· party ") ? "Not on sale for this many guests right now." : `${c.cabin} is sold out right now, so there's no public price today.`)
+    : c.price == null && !note && !x.otherBalcony ? "Not priced yet."
+    : !note || note === "past final payment" || /^(fare |NCL discount)/.test(note) ? "" : /^error/i.test(note) ? "The last price check didn't go through." : note.replace(/<[^>]+>/g, "");
 }
 
 const bySail = (a, b) => a.sail < b.sail ? -1 : a.sail > b.sail ? 1 : a.row - b.row;
@@ -120,26 +148,36 @@ const found = c => {
   return S.search.toLowerCase().split(/\s+/).every(w => hay.includes(w));
 };
 
+// His own (with the ones he tagged), or everyone else's sign-ups. The choice lasts until the app closes.
+let others = false;
+const inList = (c, o) => o ? !c.mine : !c.other;
+function switcher(hits) {
+  if (!S.cruises.some(c => !c.mine)) return "";
+  const b = (name, o) => `<button class="${others === o ? "on" : ""}" aria-pressed="${others === o}" ${press(() => { others = o; draw(S); scrollTo(0, 0); })}>${name} (${hits.filter(c => inList(c, o)).length})</button>`;
+  return `<div class="seg">${b("My cruises", false)}${b("Non-owned", true)}</div>`;
+}
+
 function listPage() {
-  const s = S.search.trim(), all = S.cruises.filter(c => !s || found(c)), group = g => all.filter(c => c.x.group === g).sort(bySail);
+  const s = S.search.trim(), hits = S.cruises.filter(c => !s || found(c)), top = switcher(hits), o = others && !!top, all = hits.filter(c => inList(c, o)), group = g => all.filter(c => c.x.group === g).sort(bySail);
   if (!S.cruises.length) return S.loading ? `<div class="empty">Reading the tracker…</div>` : S.error ? "" : `<div class="empty"><b>No cruises yet</b>Add a watch with +, or tag a reservation in Settings.</div>`;
-  if (!all.length) return `<div class="empty"><b>No results</b>Nothing matches “${esc(s)}”.</div>`;
+  if (!all.length) return top + (s ? `<div class="empty"><b>No results</b>Nothing here matches “${esc(s)}”.</div>` : `<div class="empty"><b>No cruises yet</b>Add a watch with +.</div>`);
   const drops = group("reprice").sort((a, b) => b.x.saving - a.x.saving), done = group("done"), sums = {};
   drops.forEach(c => { const k = c.currency || "USD"; sums[k] = (sums[k] || 0) + c.x.saving; });      // per currency, never added together
   return [
-    s ? "" : card([S.next && link("Key dates", `Next: ${S.next.name.toLowerCase()}, ${short(S.next.date)}`, () => app("push", {screen: "keydates"})),
+    top,
+    s || o ? "" : card([S.next && link("Key dates", `Next: ${S.next.name.toLowerCase()}, ${short(S.next.date)}`, () => app("push", {screen: "keydates"})),
                    S.rooms.count && link("Rooms to check", S.rooms.waiting ? `${S.rooms.waiting} may have dropped` : "None waiting", () => app("push", {screen: "rooms"}), S.rooms.waiting ? "watch" : "m")]),
-    section("Reprice today", drops.map(listRow), Object.keys(sums).sort().map(k => money(sums[k], k)).join(" + ") + " below what was paid, for these rooms."),
+    section(o ? "Below what was paid" : "Reprice today", drops.map(listRow), Object.keys(sums).sort().map(k => money(sums[k], k)).join(" + ") + " below what was paid, for these rooms."),
     section("Booked", group("booked").map(listRow)),
     section("Watching", group("watching").map(listRow)),
     section("Past final payment", group("closed").map(listRow)),
-    s ? section("Stopped and sailed", done.map(listRow))
+    s || o ? section("Stopped and sailed", done.sort((a, b) => -bySail(a, b)).map(listRow))
       : card([done.length && `<button class="r go" ${press(() => app("push", {screen: "finished"}))}><div class="l">Stopped and sailed</div><div class="v m">${done.length}</div></button>`]),
     S.stale ? `<p class="foot">Last updated ${esc(S.stale)}. Pull down to refresh.</p>` : "",
   ].join("");
 }
 
-const finishedPage = () => section("", S.cruises.filter(c => c.x.group === "done").sort((a, b) => -bySail(a, b)).map(listRow)) || `<div class="empty">Nothing here.</div>`;
+const finishedPage = () => section("", S.cruises.filter(c => !c.other && c.x.group === "done").sort((a, b) => -bySail(a, b)).map(listRow)) || `<div class="empty">Nothing here.</div>`;
 
 // ---- one cruise
 
@@ -147,7 +185,7 @@ function headPart(c) {
   const x = c.x, p = x.roomPrice ?? c.price, m = v => money(v, c.currency), o = [];
   const say = (t, cls = "f m") => o.push(`<div class="${cls}">${esc(t)}</div>`);
   if (p != null) {
-    say(c.signal && x.roomPrice == null ? `Lowest ${c.price_type} today, whole cabin` : c.stopped ? "Last price, whole cabin" : "Today, whole cabin", "s m");
+    say(c.signal && x.roomPrice == null ? `Lowest ${c.price_type} ${asOf(c) ? `on ${short(asOf(c))}` : "today"}, whole cabin` : c.stopped ? "Last price, whole cabin" : asOf(c) ? `Last price, ${short(asOf(c))}, whole cabin` : "Today, whole cabin", "s m");
     say(m(p), "price");
     if (x.saving) say(`${m(x.saving)} less than paid`, "b good");
     else if (x.maybeSaving) say(`${m(x.maybeSaving)} under what was paid, but not this room's price. Check it before calling.`, "s watch");
@@ -168,7 +206,7 @@ function headPart(c) {
 
 function priceNote(c) {
   const got = c.x.discounts.join(", ");
-  if (["Royal Caribbean", "Celebrity"].includes(c.line)) return got ? `Opens with these discounts: ${got}.` : "No discounts are saved for this cruise. Add them in Edit and the page opens with them.";
+  if (["Royal Caribbean", "Celebrity"].includes(c.line)) return got ? `Opens with these discounts: ${got}.` : c.other ? "No discounts are saved for this cruise." : "No discounts are saved for this cruise. Add them in Edit and the page opens with them.";
   if (c.line === "Carnival") return got ? `Choose these on Carnival's page: ${got}.` : "Choose any discounts on Carnival's page.";
   if (c.line === "Norwegian") return "Norwegian adds military, teacher and first responder discounts only after you verify with them.";
   return c.x.count === 2 ? "Opens with 2 guests." : `Opens with 2 guests. Change it to ${c.x.count} on the page.`;
@@ -243,12 +281,13 @@ function drawChart(c) {
 function cruisePage() {
   const c = S.cruises[0];
   if (!c) return `<div class="empty"><b>Not in the app</b>You can bring it back in Settings.</div>`;
-  const x = c.x, w = watching(c), power = ["Royal Caribbean", "Celebrity"].includes(c.line) && !w && !c.past, last = (c.last_alert || ""), full = c.booked === "full";
+  const x = c.x, w = watching(c), power = ["Royal Caribbean", "Celebrity"].includes(c.line) && !w && !c.past && !c.other, last = (c.last_alert || ""), full = c.booked === "full";
+  const tag = shown => () => app("change", {action: "tag", body: {shown}, leave: !shown});
   return [
     headPart(c),
     x.notice ? card([`<div class="r s">${esc(x.notice)}</div>`]) : "",
     !c.past && x.canPrice ? section("", [action("See current price", () => app("price"))], priceNote(c)) : "",
-    !w && !c.stopped && !c.past ? card([action("I repriced this", () => app("sheet", {name: "reprice"}))]) : "",
+    !w && !c.stopped && !c.past && !c.other ? card([action("I repriced this", () => app("sheet", {name: "reprice"}))]) : "",
     power ? section("", [action("Open CruisingPower", () => app("safari", {url: "https://www.cruisingpower.com/", copy: c.resnum}))],
       c.resnum ? `Copies reservation ${c.resnum} and opens Safari, where your ${S.device} can fill in your sign-in.` : `Opens in Safari, where your ${S.device} can fill in your sign-in.`) : "",
     chartPart(c), typesPart(c), roomsPart(c), datesPart(c),
@@ -259,11 +298,11 @@ function cruisePage() {
     section("Alerts", [fact("Go to", c.email), fact("Copy to", c.also), fact("Alert on a drop of", c.drop), c.target != null && fact("Target price", money(c.target, c.currency)),
       c.daily && fact("Every morning", "Yes"), fact("Last alert", last && long(last)), fact("Last checked", c.checked ? long(c.checked) : "Not yet")]),
     section("", [action("Watch another cabin on this sailing", () => app("sheet", {name: "watch"}), {off: !x.known || c.past}),
-      c.stopped ? action("Turn alerts back on", () => app("change", {action: "stop", body: {stopped: false}}))
+      c.other ? action("Add to My cruises", tag(true)) : c.stopped ? action("Turn alerts back on", () => app("change", {action: "stop", body: {stopped: false}}))
         : !c.past && action("Stop alerts for this cruise", () => app("change", {action: "stop", body: {stopped: true}, ask: {title: "Stop alerts for this cruise?", button: "Stop alerts",
             text: c.mine ? "The tracker stops checking its price. You can turn it back on here." : `${c.email} stops getting emails about this cruise.`}})),
-      action(c.mine ? "Hide from this app" : "Remove tag", () => app("change", {action: "tag", body: {shown: false}, leave: true}))],
-      c.mine ? "Hiding changes only this app. Alerts keep going." : "You tagged this reservation. Removing the tag changes only this app."),
+      !c.other && action(c.mine ? "Hide from this app" : "Remove from My cruises", tag(false))],
+      c.other ? "Someone else's sign-up. Add it to edit it here and get its key dates. Their alerts stay the same." : c.mine ? "Hiding changes only this app. Alerts keep going." : "Someone else's sign-up that you added. Removing it changes only this app."),
   ].join("");
 }
 
@@ -527,6 +566,7 @@ document.addEventListener("click", e => { const b = e.target.closest("[data-send
 function draw(state) {
   S = state;
   acts.length = 0;
+  (S.cruises || []).forEach(wake);
   const page = {list: listPage, finished: finishedPage, cruise: cruisePage, updates: updatesPage, update: updatePage, questions: questionsPage}[S.screen];
   document.getElementById("main").innerHTML = (S.error ? `<div class="card"><div class="r watch">${esc(S.error)}</div></div>` : "") + page();
   if (S.screen === "cruise" && S.cruises[0]) drawChart(S.cruises[0]);

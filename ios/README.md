@@ -18,6 +18,8 @@ test files, screenshots or pull request text. The tracker, its data and its emai
 - **Cruises list, a cruise's page (since 1.15) and Updates (since 1.17)** (`CruisePrices/CruisePages.html`): one web page the app draws with. The app hands it the
   cruises on the phone; it can't load or send anything itself, and can only ask for what `CruiseDetailView.ask` allows. Merging a change
   publishes it to phones within minutes, with no app update: raise `made` each time, and `needs` when it relies on something new in the app.
+  The list switches between the owner's cruises and everyone else's sign-ups. The bridge sends those marked `other` and stopped, so the app
+  leaves them out of reminders, key dates and room checks; `wake` in the page puts back what that hides, by the rules in `Models.swift`.
 - **Ship lists**: `python3 ios/make_catalog.py <tracker folder>` after a fleet refresh.
 - **Builds**: the *iPhone app* workflow makes the install file (unsigned, SideStore signs it) and, for the screens named in `ios/shots.only`, pictures with made-up data.
   It runs here because builds are free in a public repository; in the private one they use up the tracker's monthly allowance.
