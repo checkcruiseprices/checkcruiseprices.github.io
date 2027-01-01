@@ -17,6 +17,15 @@
       "category": "travel",
       "versions": [
         {
+          "version": "1.25",
+          "buildVersion": "26",
+          "date": "2027-01-01",
+          "localizedDescription": "Check all now covers everyone's sailings, not only your own bookings. Rooms to check says how many are left for today, and the Cruises tab shows the same number.",
+          "downloadURL": "https://checkcruiseprices.github.io/app/CruisePrices-1.25.ipa",
+          "size": 1261616,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "1.24",
           "buildVersion": "25",
           "date": "2027-01-01",
