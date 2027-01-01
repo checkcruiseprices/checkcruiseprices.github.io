@@ -33,6 +33,12 @@
 <body>
 <main>
   <img src="icon-180.png" alt="">
+  <section id="sailing" hidden>
+    <h1>New Princess sign-up</h1>
+    <p id="about" style="white-space:pre-line"></p>
+    <a class="btn" id="openSailing">Open it in Cruise Prices</a>
+    <p class="muted">The page opens in the app and its prices are saved to the tracker. Wait for the green note. There's nothing else to tap.</p>
+  </section>
   <section id="install" hidden>
     <h1>Add this page to your Home Screen</h1>
     <p>iPhone only allows alerts from a page that's on the Home Screen.</p>
@@ -116,7 +122,21 @@ $("test").addEventListener("click", () => busy($("test"), "Sending…", async ()
   say("Sent. It should appear within a few seconds, also if you lock your phone.");
 }));
 
+// A Princess alert opens this page with #check=<the sailing's page>&about=<ship, date, room>. Nothing else is accepted as a link.
+function sailing() {
+  const q = new URLSearchParams(location.hash.slice(1));
+  let page;
+  try { page = new URL(q.get("check")); } catch (e) { return false; }
+  if (page.origin !== "https://www.princess.com" || !page.pathname.startsWith("/cruise-search/")) return false;
+  $("about").textContent = (q.get("about") || "").slice(0, 300);
+  $("openSailing").href = "cruiseprices://check?page=" + encodeURIComponent(page.href);
+  show("sailing"); say("");
+  return true;
+}
+addEventListener("hashchange", sailing);
+
 (async () => {
+  if (sailing()) return;
   const onHome = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
   if (!onHome || !("PushManager" in window) || !("serviceWorker" in navigator)) return show("install");
   try { await navigator.serviceWorker.register("sw.js"); reg = await navigator.serviceWorker.ready; }

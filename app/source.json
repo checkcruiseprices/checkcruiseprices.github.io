@@ -17,6 +17,15 @@
       "category": "travel",
       "versions": [
         {
+          "version": "1.20",
+          "buildVersion": "21",
+          "date": "2027-01-01",
+          "localizedDescription": "Princess: a new sign-up alert opens the sailing here and its prices are saved by themselves, every room category with Plus and Premier, in US or Canadian dollars. Rooms to check lists every Princess booking that's due.",
+          "downloadURL": "https://checkcruiseprices.github.io/app/CruisePrices-1.20.ipa",
+          "size": 815126,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "1.19",
           "buildVersion": "20",
           "date": "2026-12-31",

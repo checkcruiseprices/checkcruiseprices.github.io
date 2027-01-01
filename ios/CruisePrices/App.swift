@@ -82,7 +82,11 @@ struct Root: View {
             (UIApplication.shared.connectedScenes.first as? UIWindowScene)?.requestGeometryUpdate(.iOS(interfaceOrientations: .landscapeRight))
         }
         #endif
-        .onOpenURL { if $0.host() == "updates" { tab = "updates"; Task { await store.refreshUpdates() } } }      // a tapped alert
+        .onOpenURL { url in                                          // a tapped alert
+            if url.host() == "updates" { tab = "updates"; Task { await store.refreshUpdates() } }
+            if url.host() == "check", store.signedIn { store.check = PageToCheck(url) }
+        }
+        .fullScreenCover(item: $store.check) { CheckPageView(page: $0) }
     }
 
     private func load() async {

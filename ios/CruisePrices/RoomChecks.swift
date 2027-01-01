@@ -14,7 +14,7 @@ struct RoomCheck: Decodable, Identifiable, Hashable {
 
     var ship: String { shipName.flatMap { $0.isEmpty ? nil : $0 } ?? shipCode }
     var party: String {
-        let who = line == "CARNIVAL" ? "guest" : "adult", kids = children ?? 0
+        let who = ["CARNIVAL", "PRINCESS"].contains(line) ? "guest" : "adult", kids = children ?? 0
         return "\(adults) \(who)\(adults == 1 ? "" : "s")" + (kids == 0 ? "" : kids == 1 ? ", 1 child" : ", \(kids) children")
     }
     /// The booking this check is for, not just another cabin on the same sailing
@@ -25,8 +25,44 @@ struct RoomCheck: Decodable, Identifiable, Hashable {
         return c.category.isEmpty || (categories ?? []).isEmpty || (categories ?? []).contains { $0.contains(c.category) }
     }
     func matches(_ c: Cruise) -> Bool {
-        let name = ["RCCL": "Royal Caribbean", "CELEBRITY": "Celebrity", "CARNIVAL": "Carnival"][line]
+        let name = ["RCCL": "Royal Caribbean", "CELEBRITY": "Celebrity", "CARNIVAL": "Carnival", "PRINCESS": "Princess"][line]
         return c.line == name && c.sail.hasPrefix(sailDate) && (c.ship == ship || c.ship.hasPrefix(ship) || ship.hasPrefix(c.ship)) && !c.stopped && !c.past
+    }
+}
+
+/// A Princess page from a tapped alert: cruiseprices://check?page=https%3A%2F%2Fwww.princess.com%2Fcruise-search%2F…
+/// Only Princess's public search pages, so a stray link can't open anything else here.
+struct PageToCheck: Identifiable {
+    let id = UUID()
+    let url: URL
+    init?(_ link: URL) {
+        guard let page = URLComponents(url: link, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "page" })?.value,
+              let u = URL(string: page), u.scheme == "https", u.host() == "www.princess.com", u.path().hasPrefix("/cruise-search/") else { return nil }
+        url = u
+    }
+}
+
+/// Opens it, and the capture script saves its prices
+struct CheckPageView: View {
+    let page: PageToCheck
+    @EnvironmentObject var store: Store
+    @Environment(\.dismiss) private var dismiss
+    @StateObject private var browser = QuoteBrowser(.capture)
+
+    var body: some View {
+        NavigationStack {
+            BrowserView(browser: browser)
+                .ignoresSafeArea(.container, edges: .bottom)
+                .navigationTitle(browser.title)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar { PageButtons(browser: browser) { dismiss() } }
+                .safeAreaInset(edge: .top, spacing: 0) {
+                    Text("Wait for the green note. There's nothing to tap.")
+                        .font(.subheadline).foregroundStyle(Color.secondary).frame(maxWidth: .infinity).padding(8).background(.bar)
+                }
+        }
+        .onAppear { if browser.open.isEmpty { browser.openPage(page.url, front: true) } }
+        .onDisappear { browser.closeAll(); Task { await store.refresh() } }
     }
 }
 
@@ -48,7 +84,7 @@ struct RoomChecksView: View {
                         Button { if let u = URL(string: r.url), browser.openPage(u, front: true) != nil { viewing = true } } label: { row(r, today) }
                     }
                 } footer: {
-                    Text("Tap one, set the guests shown, and go on to the room types. Prices are saved to the tracker by themselves, with a green note at the bottom of the page.")
+                    Text("Princess: tap one and wait for the green note at the bottom of the page. There's nothing else to tap. Others: set the guests shown and go on to the room types. Prices are saved to the tracker by themselves.")
                 }
             }
         }
@@ -101,7 +137,7 @@ struct RoomChecksView: View {
                 .foregroundStyle(Color.primary)
             }
             if let d = r.discounts, !d.isEmpty { Text("With \(d.joined(separator: " + "))").font(.subheadline).foregroundStyle(Color.secondary) }
-            Text(done ? "Checked today" : r.flagged == true ? "Price may have dropped" : r.captured.map { $0.isEmpty ? "Not checked yet" : "Last checked \(Day.long($0))" } ?? "Not checked yet")
+            Text(done ? "Checked today" : r.flagged == true ? (r.line == "PRINCESS" ? "Due for a look" : "Price may have dropped") : r.captured.map { $0.isEmpty ? "Not checked yet" : "Last checked \(Day.long($0))" } ?? "Not checked yet")
                 .font(.subheadline.weight(.medium)).foregroundStyle(done ? Color.good : r.flagged == true ? Color.watch : Color.secondary)
         }
         .padding(.vertical, 2)
