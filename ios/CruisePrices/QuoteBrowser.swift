@@ -22,6 +22,8 @@ final class QuoteBrowser: NSObject, ObservableObject {
     private var nextID = 1
     private var saved: [String: Any] = [:]
     private var watching: [NSKeyValueObservation] = []
+    private var refused: Set<Int> = []       // pages the site answered with "no" (403 and the like)
+    private var failed: [Int: String] = [:]  // pages that never arrived: no connection
 
     /// The quote's own code: the copy in the app, or a newer one from the public site (kept on the phone), so most changes need no app update
     private static var web: [String: String] = {
@@ -202,6 +204,8 @@ final class QuoteBrowser: NSObject, ObservableObject {
         v.stopLoading()
         v.configuration.userContentController.removeAllScriptMessageHandlers()
         v.removeFromSuperview()
+        refused.remove(id)
+        failed[id] = nil
         if front == id { front = nil }
         arrange()
     }
@@ -210,6 +214,21 @@ final class QuoteBrowser: NSObject, ObservableObject {
     func show(_ id: Int?) { front = id.flatMap { pages[$0] == nil ? nil : $0 }; arrange() }
     func reload() { if let front { pages[front]?.reload() } }
     func back() { if let front { pages[front]?.goBack() } }
+
+    enum Reading { case waiting, saved, problem(String), refused, offline(String) }
+
+    /// How a page opened for its prices is doing. The capture script's note on the page is the one place that says so.
+    func reading(_ id: Int) async -> Reading {
+        if refused.contains(id) { return .refused }
+        if let why = failed[id] { return .offline(why) }
+        guard let v = pages[id] else { return .waiting }
+        let look = "[document.getElementById('ccp-capture-badge')?.textContent || '', document.title].join('\\n')"
+        guard let text = try? await v.evaluateJavaScript(look, in: nil, contentWorld: Self.world) as? String else { return .waiting }
+        let parts = text.split(separator: "\n", maxSplits: 1, omittingEmptySubsequences: false).map(String.init)
+        if parts[0].hasPrefix("Captured ✓") { return .saved }
+        if parts[0].hasPrefix("Capture: ") { return .problem(String(parts[0].dropFirst(9))) }
+        return parts.last?.hasPrefix("Access Denied") == true ? .refused : .waiting
+    }
 
     // MARK: what the extensions ask for (shim.js)
 
@@ -348,8 +367,16 @@ extension QuoteBrowser: WKNavigationDelegate, WKUIDelegate {
         return nil
     }
 
+    func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse) async -> WKNavigationResponsePolicy {
+        if response.isForMainFrame, let code = (response.response as? HTTPURLResponse)?.statusCode, [401, 403, 429].contains(code),
+           let id = pages.first(where: { $0.value === webView })?.key { refused.insert(id) }
+        return .allow
+    }
+
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
-        guard (error as NSError).code != NSURLErrorCancelled, let front, pages[front] === webView else { return }
+        let code = (error as NSError).code
+        if code != NSURLErrorCancelled, code != 102, let id = pages.first(where: { $0.value === webView })?.key { failed[id] = error.localizedDescription }   // 102: replaced by the next page
+        guard code != NSURLErrorCancelled, let front, pages[front] === webView else { return }
         problem = error.localizedDescription
     }
 
