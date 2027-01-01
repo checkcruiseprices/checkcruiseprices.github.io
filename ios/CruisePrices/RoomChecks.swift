@@ -113,7 +113,7 @@ final class CheckAllRun: ObservableObject {
             if shown != nil { do { try await Task.sleep(for: .seconds(Self.pause)) } catch { return } }
             now = i
             #if DEBUG
-            let html = CommandLine.arguments.contains("-demo") ? Demo.checkedPage(i) : nil
+            let html = CommandLine.arguments.contains("-demo") && !CommandLine.arguments.contains("net") ? Demo.checkedPage(i) : nil
             #else
             let html: String? = nil
             #endif
@@ -256,6 +256,15 @@ struct RoomChecksView: View {
         }
         .navigationTitle("Rooms to check")
         .navigationBarTitleDisplayMode(.inline)
+        #if DEBUG
+        .task {                      // the button's own action, a moment after the list has settled. "net": a real page, Royal Caribbean only
+            guard CommandLine.arguments.contains("tap") else { return }
+            try? await Task.sleep(for: .seconds(4))
+            let net = CommandLine.arguments.contains("net")
+            all = store.rooms.filter { CheckAllRun.takes($0) && (!net || $0.line == "RCCL") }
+            checkingAll = true
+        }
+        #endif
         .task {
             await load()
             #if DEBUG
