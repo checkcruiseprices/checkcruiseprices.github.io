@@ -17,6 +17,15 @@
       "category": "travel",
       "versions": [
         {
+          "version": "1.23",
+          "buildVersion": "24",
+          "date": "2027-01-01",
+          "localizedDescription": "Check all: on Cruises, open Rooms to check and tap it once. Royal Caribbean sailings, and any Princess that's due, open one after another and save their prices. The phone buzzes at the end and shows a list of what was saved.",
+          "downloadURL": "https://checkcruiseprices.github.io/app/CruisePrices-1.23.ipa",
+          "size": 1259217,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "1.22",
           "buildVersion": "23",
           "date": "2027-01-01",

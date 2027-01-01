@@ -95,7 +95,7 @@ enum Demo {
     static let rooms: [RoomCheck] = {
         let list: [[String: Any]] = [
             ["key": "RCCL|AL|\(day(200))|2|0", "line": "RCCL", "ship_code": "AL", "ship_name": "Allure of the Seas", "sail_date": day(200), "adults": 2, "children": 0,
-             "categories": ["XB"], "discounts": [String](), "flagged": true, "captured": "", "url": "https://www.royalcaribbean.com/cruises"],
+             "categories": ["XB"], "discounts": [String](), "flagged": true, "captured": "", "url": "https://www.royalcaribbean.com/room-selection/type-and-subtype?shipCode=AL"],
             ["key": "CELEBRITY|BY|\(day(260))|2|0", "line": "CELEBRITY", "ship_code": "BY", "ship_name": "Celebrity Beyond", "sail_date": day(260), "adults": 2, "children": 0,
              "categories": ["A2"], "discounts": ["senior"], "flagged": false, "captured": day(-6), "url": "https://www.celebritycruises.com/cruises"]]
             + [("EX", "Enchanted Princess", 130), ("CB", "Caribbean Princess", 190), ("SU", "Sun Princess", 240)].map { code, ship, away in
@@ -105,11 +105,12 @@ enum Demo {
         return try! API.decode(API.RoomList.self, try! JSONSerialization.data(withJSONObject: ["queue": list])).queue
     }()
 
-    /// A stand-in for a Princess page that has answered: two sailings save, the third is sold out
-    static func princessPage(_ i: Int) -> String {
-        let note = i < 2 ? "Captured ✓ 18 prices" : "Capture: every room type on this page is sold out for this party"
-        return "<!doctype html><meta name=viewport content='width=device-width'><title>Rooms</title><body style='font:20px sans-serif;padding:24px'>Princess page (demo)"
-            + "<div id='ccp-capture-badge' style='position:fixed;right:16px;bottom:40px;padding:10px 14px;border-radius:10px;color:#fff;background:\(i < 2 ? "#1E7B4F" : "#B7791F")'>\(note)</div>"
+    /// A stand-in for a room page that has answered: all save except the third, which is sold out
+    static func checkedPage(_ i: Int) -> String {
+        let note = i != 2 ? "Captured ✓ 18 prices" : "Capture: every room type on this page is sold out for this party"
+        return "<!doctype html><meta name=viewport content='width=device-width'><title>Rooms</title><body style='font:20px sans-serif;padding:24px'>Room page (demo)"
+            + "<div id='ccp-capture-badge' style='position:fixed;right:16px;bottom:40px;padding:10px 14px;border-radius:10px;color:#fff;background:\(i != 2 ? "#1E7B4F" : "#B7791F")'>\(note)</div>"
+            + "<script>setTimeout(() => document.getElementById('ccp-capture-badge').textContent = '\(note)', 3000)</script>"      // the script has no prices to read here
     }
 
     static func roomPage(_ day: String) -> String {
