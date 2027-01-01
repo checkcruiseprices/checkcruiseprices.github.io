@@ -3,7 +3,7 @@
 <!-- The app's Cruises list and cruise page, since 1.17 its Updates, and since 1.19 its Questions. Merging a change to this file publishes it: phones load the newest copy from the
      public site (CruisePages.swift). Raise "made" with every change. "needs" is the lowest app build that can run it: raise it
      when the page asks the app for something new. No client data in here; the app hands it over on the phone. -->
-<meta name="made" content="7"><meta name="needs" content="16">
+<meta name="made" content="8"><meta name="needs" content="16">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>
 :root{color-scheme:light dark;--bg:#f2f2f7;--card:#fff;--text:#000;--line:#c6c6c8;--muted:#6c6c70;--faint:#c4c4c7;--brand:#0e6e7c;--good:#127845;--watch:#995900;--press:#e5e5ea}
@@ -166,7 +166,7 @@ function listPage() {
   return [
     top,
     s || o ? "" : card([S.next && link("Key dates", `Next: ${S.next.name.toLowerCase()}, ${short(S.next.date)}`, () => app("push", {screen: "keydates"})),
-                   S.rooms.count && link("Rooms to check", S.rooms.waiting ? `${S.rooms.waiting} to look at` : "Check all prices", () => app("push", {screen: "rooms"}), S.rooms.waiting ? "watch" : "m")]),
+                   S.rooms.count && link("Rooms to check", S.rooms.due ? `${S.rooms.due} to check today` : S.rooms.due === 0 ? "Done for today" : "Check all prices", () => app("push", {screen: "rooms"}), S.rooms.due ? "watch" : "m")]),      // rooms.due: since 1.25
     section(o ? "Below what was paid" : "Reprice today", drops.map(listRow), Object.keys(sums).sort().map(k => money(sums[k], k)).join(" + ") + " below what was paid, for these rooms."),
     section("Booked", group("booked").map(listRow)),
     section("Watching", group("watching").map(listRow)),

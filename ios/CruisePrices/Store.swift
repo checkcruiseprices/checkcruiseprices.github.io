@@ -122,6 +122,12 @@ final class Store: ObservableObject {
         }
     }
 
+    /// How many of them Check all would open today: a to-do count that reaches 0 once they've all been checked
+    var roomsDue: Int {
+        let today = Day.string(Date())
+        return rooms.filter { CheckAllRun.takes($0) && $0.captured != today }.count
+    }
+
     /// Picked rooms whose exact price only shows on the cruise line's page: his own cruises and everyone else's sign-ups, like the
     /// Chrome extension's list
     @discardableResult

@@ -1,1 +1,1 @@
-^(rooms|checkall-done)$
+^(list|rooms|checkall-done)$

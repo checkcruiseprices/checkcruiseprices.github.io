@@ -165,7 +165,7 @@ extension Store {
     /// Everything a page needs to draw. `cruises` is what the tracker sent, as is, with what the app worked out beside it in `x`.
     func page(_ screen: String, _ list: [Cruise], search: String = "") -> [String: Any] {
         var s: [String: Any] = ["screen": screen, "today": Day.string(Date()), "device": UIDevice.current.model, "search": search, "loading": loading && cruises.isEmpty,
-                                "booked": Catalog.shared.booked, "rooms": ["count": rooms.count, "waiting": rooms.filter { $0.flagged == true }.count],
+                                "booked": Catalog.shared.booked, "rooms": ["count": rooms.count, "waiting": rooms.filter { $0.flagged == true }.count, "due": roomsDue],
                                 "cruises": list.compactMap { c in raw[c.row].map { r in r.merging(["x": c.workedOut]) { $1 } } }]
         if let error { s["error"] = error }
         if let n = KeyDate.coming(cruises).first { s["next"] = ["name": n.name, "date": n.date] }

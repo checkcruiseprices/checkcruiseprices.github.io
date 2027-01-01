@@ -52,7 +52,8 @@ struct Root: View {
                 SignInView()
             } else {
                 TabView(selection: $tab) {
-                    CruiseListView().tabItem { Label("Cruises", systemImage: "ferry") }.tag("cruises")
+                    CruiseListView().tabItem { Label("Cruises", systemImage: "ferry") }
+                        .badge(store.roomsDue).tag("cruises")
                     QuoteView().tabItem { Label("Quote", systemImage: "doc.text.magnifyingglass") }.tag("quote")
                     UpdatesView().tabItem { Label("Updates", systemImage: "bell") }
                         .badge(store.unread).tag("updates")
