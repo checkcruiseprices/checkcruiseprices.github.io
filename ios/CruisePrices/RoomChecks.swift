@@ -252,7 +252,7 @@ struct RoomChecksView: View {
         .readable()
         .overlay {
             if mine.isEmpty && !loaded && problem == nil { ProgressView() }
-            else if loaded && mine.isEmpty { ContentUnavailableView("Nothing to check", systemImage: "checkmark.circle", description: Text("None of your cruises need a room price looked up.")) }
+            else if loaded && mine.isEmpty { ContentUnavailableView("Nothing to check", systemImage: "checkmark.circle", description: Text("No cruise needs a room price looked up.")) }
         }
         .navigationTitle("Rooms to check")
         .navigationBarTitleDisplayMode(.inline)
@@ -292,6 +292,7 @@ struct RoomChecksView: View {
         return VStack(alignment: .leading, spacing: 3) {
             Text(r.ship).font(.headline).foregroundStyle(Color.primary)
             Text("\(Day.long(r.sailDate)) · \(r.party)").font(.subheadline).foregroundStyle(Color.secondary)
+            if !store.cruises.contains(where: r.matches) { Text("Not your booking: a sign-up").font(.subheadline).foregroundStyle(Color.secondary) }
             if let c = r.categories, !c.isEmpty { Text("Room \(c.joined(separator: ", "))").font(.subheadline).foregroundStyle(Color.secondary) }
             ForEach(store.cruises.filter(r.isFor)) { c in
                 HStack(alignment: .firstTextBaseline) {
