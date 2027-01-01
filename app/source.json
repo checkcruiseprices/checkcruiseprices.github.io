@@ -2,7 +2,7 @@
   "name": "Check Cruise Prices",
   "identifier": "io.github.checkcruiseprices.source",
   "subtitle": "The Cruise Prices app",
-  "iconURL": "https://checkcruiseprices.github.io/app/icon.png",
+  "iconURL": "https://checkcruiseprices.github.io/app/logo.png",
   "website": "https://checkcruiseprices.github.io",
   "tintColor": "#0E6E7C",
   "apps": [
@@ -12,7 +12,7 @@
       "developerName": "Check Cruise Prices",
       "subtitle": "Personal companion to the price tracker",
       "localizedDescription": "A private companion app for the Check Cruise Prices tracker. Signing in needs a code sent to the owner's inbox, so it isn't useful to anyone else.",
-      "iconURL": "https://checkcruiseprices.github.io/app/icon.png",
+      "iconURL": "https://checkcruiseprices.github.io/app/logo.png",
       "tintColor": "#0E6E7C",
       "category": "travel",
       "versions": [
