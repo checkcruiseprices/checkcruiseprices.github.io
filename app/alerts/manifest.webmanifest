@@ -8,7 +8,7 @@
   "background_color": "#0B3D5C",
   "theme_color": "#0B3D5C",
   "icons": [
-    {"src": "logo-180.png", "sizes": "180x180", "type": "image/png"},
-    {"src": "logo-512.png", "sizes": "512x512", "type": "image/png"}
+    {"src": "/app/alerts/alerts-180.png", "sizes": "180x180", "type": "image/png"},
+    {"src": "/app/alerts/alerts-512.png", "sizes": "512x512", "type": "image/png"}
   ]
 }
