@@ -14,6 +14,13 @@ struct RoomPrice: Decodable, Hashable {
     let assigned: Bool              // the cruise line picks the cabin
 }
 
+/// What a guest who picked their cabin compares with when their own price isn't known today: never a guarantee. No total: none known.
+struct RoomPick: Decodable, Hashable {
+    let total: Double?
+    let day, code: String
+    let similar: Bool
+}
+
 /// One cabin type's lowest price. No price and `none` false: the cruise line's daily prices don't include it.
 struct CabinType: Decodable, Hashable {
     let name: String
@@ -55,6 +62,7 @@ struct Cruise: Decodable, Identifiable, Hashable {
     let rooms: [RoomPrice]?         // every price the cruise line's page showed, by cabin type
     let roomsDay: String?
     let roomsNonrefundable: Bool?
+    let pick: RoomPick?
     let types: [CabinType]?         // every cabin type on the ship, cheapest first in cabinTypes
 
     var id: Int { row }
