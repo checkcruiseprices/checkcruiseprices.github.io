@@ -25,6 +25,7 @@
   label { display:block; font-weight:600; margin-bottom:6px; }
   input { width:100%; padding:14px; border:1px solid var(--line); border-radius:12px; background:var(--card); color:var(--ink); font:17px ui-monospace,Menlo,monospace; margin-bottom:14px; }
   button, .btn { display:block; width:100%; padding:15px; border:0; border-radius:12px; background:var(--btn); color:var(--on); font-family:inherit; font-size:17px; font-weight:600; text-align:center; text-decoration:none; margin-bottom:12px; }
+  .item { text-align:left; font-weight:400; white-space:pre-line; } .item b { display:block; }
   .second { background:var(--card); color:var(--btn); border:1px solid var(--line); }
   button[disabled] { opacity:.55; }
   [hidden] { display:none; }
@@ -40,8 +41,12 @@
     <a class="btn second" id="sailingSignup" hidden>See the sign-up</a>
     <p class="muted">The page opens in the app and its prices are saved to the tracker. Wait for the green note. There's nothing else to tap.</p>
   </section>
+  <section id="wait" hidden>
+    <h1>Finding your alert…</h1>
+  </section>
   <section id="signup" hidden>
-    <h1>New sign-up</h1>
+    <h1 id="alertTitle">New sign-up</h1>
+    <p id="alertText" style="white-space:pre-line"></p>
     <p>Cruise Prices should open by itself. If it doesn't, tap the button.</p>
     <a class="btn" id="openSignup">Open this sign-up</a>
   </section>
@@ -69,7 +74,8 @@
     <button id="turnOn">Turn on alerts</button>
   </section>
   <section id="done" hidden>
-    <h1>This phone is connected</h1>
+    <h1 id="doneTitle">This phone is connected</h1>
+    <div id="recent"></div>
     <p>Alerts from your price tracker appear here even when everything is closed.</p>
     <a class="btn" href="cruiseprices://updates">Open Cruise Prices</a>
     <button class="second" id="test">Send a test alert</button>
@@ -128,51 +134,104 @@ $("test").addEventListener("click", () => busy($("test"), "Sending…", async ()
   say("Sent. It should appear within a few seconds, also if you lock your phone.");
 }));
 
-// A Princess alert opens this page with #check=<the sailing's page>&about=<ship, date, room>. Nothing else is accepted as a link.
-function sailing() {
-  const q = new URLSearchParams(location.hash.slice(1));
-  let page;
-  try { page = new URL(q.get("check")); } catch (e) { return false; }
-  if (page.origin !== "https://www.princess.com" || !page.pathname.startsWith("/cruise-search/")) return false;
-  $("about").textContent = (q.get("about") || "").slice(0, 300);
-  $("openSailing").href = "cruiseprices://check?page=" + encodeURIComponent(page.href);
-  const row = rowOf(q);
-  $("sailingSignup").hidden = !row;
-  if (row) $("sailingSignup").href = "cruiseprices://signup?row=" + row;
-  show("sailing"); say("");
-  return true;
+// What an alert opens, from the part after the # in its link:
+//   check=<a Princess page>&about=<ship, date, room>, with signup=<row>    signup=<row in the tracker>    lead=<a code>
+// None of it says who signed up; the signed-in app looks that up. Only these are accepted, and only Princess's own search pages.
+function target(hash) {
+  const q = new URLSearchParams(hash.replace(/^#/, "")), row = /^\d{1,6}$/.test(q.get("signup")) ? q.get("signup") : "", lead = /^[\w-]{16}$/.test(q.get("lead")) ? q.get("lead") : "";
+  const link = row ? "cruiseprices://signup?row=" + row : lead ? "cruiseprices://signup?lead=" + lead : "";
+  let page = null;
+  try { page = new URL(q.get("check")); } catch (e) { /* not a Princess alert */ }
+  if (page && (page.origin !== "https://www.princess.com" || !page.pathname.startsWith("/cruise-search/"))) page = null;
+  return {id: q.get("a") || "", link, page: page && page.href, about: (q.get("about") || "").slice(0, 300)};
 }
-const rowOf = q => /^\d{1,6}$/.test(q.get("signup")) ? q.get("signup") : "";
 
-// Any other sign-up's alert: #signup=<its row in the tracker> or #lead=<a code>. Neither says who it is; the signed-in app looks it up.
-function signup() {
-  const q = new URLSearchParams(location.hash.slice(1)), row = rowOf(q), lead = /^[\w-]{16}$/.test(q.get("lead")) ? q.get("lead") : "";
-  if (!row && !lead) return false;
-  const link = "cruiseprices://signup?" + (row ? "row=" + row : "lead=" + lead);
+function openAlert(t, title, text) {
+  saw([t.id]);
+  say("");
+  if (t.page) {
+    $("about").textContent = t.about;
+    $("openSailing").href = "cruiseprices://check?page=" + encodeURIComponent(t.page);
+    $("sailingSignup").hidden = !t.link;
+    if (t.link) $("sailingSignup").href = t.link;
+    return show("sailing");
+  }
+  const link = t.link || "cruiseprices://updates";
+  $("alertTitle").textContent = title || "New sign-up";
+  $("alertText").textContent = text || "";
+  $("openSignup").textContent = t.link ? "Open this sign-up" : "Open Cruise Prices";
   $("openSignup").href = link;
-  show("signup"); say("");
-  history.replaceState(null, "", location.pathname);              // opening this page later shouldn't jump to the app again
+  show("signup");
   const go = () => setTimeout(() => { location.href = link; }, 300);
   if (document.visibilityState === "visible") go();
   else document.addEventListener("visibilitychange", go, {once: true});
+}
+
+// Opened with the alert's own link
+function fromLink() {
+  const t = target(location.hash);
+  if (location.hash) history.replaceState(null, "", location.pathname);              // opening this page later shouldn't jump to the app again
+  if (!t.page && !t.link) return false;
+  links++;
+  openAlert(t);
   return true;
 }
-const fromAlert = () => sailing() || signup();
-addEventListener("hashchange", fromAlert);
+
+// The alerts this phone has already opened or listed
+function seen() { try { return JSON.parse(localStorage.getItem("seen")) || []; } catch (e) { return []; } }
+function saw(ids) { try { localStorage.setItem("seen", JSON.stringify([...new Set([...ids.filter(Boolean), ...seen()])].slice(0, 40))); } catch (e) { /* asked again next time */ } }
+
+function list(alerts, fresh) {
+  $("doneTitle").textContent = fresh ? "New alerts" : alerts.length ? "Latest alerts" : "This phone is connected";
+  $("recent").replaceChildren(...alerts.map(a => {
+    const b = document.createElement("button"), t = document.createElement("b");
+    b.className = "second item";
+    t.textContent = a.title;
+    b.append(t, a.text);
+    b.addEventListener("click", () => openAlert({...target(new URL(a.page).hash), id: a.id}, a.title, a.text));
+    return b;
+  }));
+}
+
+// A tapped alert often only brings this page forward, without its link (an iPhone bug). So each time the page comes up it asks
+// the tracker for the latest alerts: one that's new here opens, several are listed.
+let looking = false, links = 0;
+async function look() {
+  if (looking || !sub) return;
+  looking = true;
+  const before = links;
+  show("wait"); say("");
+  try {
+    const r = await ask("alerts_recent", {endpoint: sub.endpoint});
+    if (links !== before) return;                                // its link came after all
+    if (!r.connected) { show("code"); say("This phone was disconnected from the tracker. Connect it again."); return; }
+    const old = seen(), fresh = r.recent.filter(a => !old.includes(a.id));
+    saw(r.recent.map(a => a.id));
+    list(fresh.length > 1 ? fresh : r.recent, fresh.length > 1);
+    if (fresh.length === 1) openAlert({...target(new URL(fresh[0].page).hash), id: fresh[0].id}, fresh[0].title, fresh[0].text);
+    else show("done");
+  } catch (e) { if (links === before) { show("done"); say(e.message, true); } }
+  finally { looking = false; }
+}
+
+const loaded = Date.now();
+addEventListener("hashchange", () => { if (location.hash && !fromLink()) look(); });
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState !== "visible" || !sub) return;
+  if (Date.now() - loaded > 6 * 36e5) location.reload();         // the newest copy of this page
+  else setTimeout(look, 150);
+});
 
 (async () => {
-  if (fromAlert()) return;
+  const linked = fromLink();
   const onHome = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
-  if (!onHome || !("PushManager" in window) || !("serviceWorker" in navigator)) return show("install");
+  if (!onHome || !("PushManager" in window) || !("serviceWorker" in navigator)) return linked || show("install");
   try { await navigator.serviceWorker.register("sw.js"); reg = await navigator.serviceWorker.ready; }
-  catch (e) { return say("This page didn't load fully. Close it and open it again.", true); }
-  if (Notification.permission === "denied") return show("blocked");
+  catch (e) { return linked || say("This page didn't load fully. Close it and open it again.", true); }
+  if (Notification.permission === "denied") return linked || show("blocked");
   sub = await reg.pushManager.getSubscription();
-  if (!sub) return show("code");
-  show("done");
-  try {
-    if (!(await ask("alerts_check", {endpoint: sub.endpoint})).connected) { show("code"); say("This phone was disconnected from the tracker. Connect it again."); }
-  } catch (e) { say(e.message, true); }
+  if (linked) return;
+  if (sub) look(); else show("code");
 })();
 </script>
 </body>
