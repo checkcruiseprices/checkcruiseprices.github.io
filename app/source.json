@@ -17,6 +17,15 @@
       "category": "travel",
       "versions": [
         {
+          "version": "1.27",
+          "buildVersion": "28",
+          "date": "2027-01-01",
+          "localizedDescription": "Tap the alert for a new sign-up and the app opens that sign-up, with everything they entered.",
+          "downloadURL": "https://checkcruiseprices.github.io/app/CruisePrices-1.27.ipa",
+          "size": 1283624,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "1.26",
           "buildVersion": "27",
           "date": "2027-01-01",
