@@ -100,7 +100,9 @@ final class Store: ObservableObject {
 
     /// Someone who signed up on the price watch page: [[column, text]…]. They aren't in the tracker.
     func lead(_ ref: String) async throws -> [[String]] {
+        #if DEBUG
         if demo { return Demo.lead }
+        #endif
         let data = try await guarded { try await API.call("lead", ["ref": ref]) }
         return (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["lead"] as? [[String]] ?? []
     }
