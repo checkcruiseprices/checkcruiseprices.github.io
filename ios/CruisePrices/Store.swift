@@ -17,6 +17,7 @@ final class Store: ObservableObject {
     @Published var goTo: String?                // a tab another screen asks for
     @Published var rooms: [RoomCheck] = []
     @Published var check: PageToCheck?          // a tapped alert: a sailing to open so its prices are saved
+    @Published var signUp: SignUp?              // a tapped alert: a sign-up to open (CruiseListView)
     @Published private var readUpTo = UserDefaults.standard.string(forKey: "updatesRead") ?? ""      // the newest one seen
     private(set) var demo = false
 
@@ -86,6 +87,22 @@ final class Store: ObservableObject {
             _ = await checks
         } catch is CancellationError {
         } catch { fail(error) }
+    }
+
+    /// For a sign-up that may be newer than the list: reads the list again when it isn't in there. Finishes even if the page is closed.
+    func find(_ row: Int) async {
+        await Task {
+            while loading { try? await Task.sleep(for: .milliseconds(200)) }
+            if !cruises.contains(where: { $0.row == row }) { await refresh() }
+            while loading { try? await Task.sleep(for: .milliseconds(200)) }
+        }.value
+    }
+
+    /// Someone who signed up on the price watch page: [[column, text]…]. They aren't in the tracker.
+    func lead(_ ref: String) async throws -> [[String]] {
+        if demo { return Demo.lead }
+        let data = try await guarded { try await API.call("lead", ["ref": ref]) }
+        return (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["lead"] as? [[String]] ?? []
     }
 
     func refreshQuestions() async {

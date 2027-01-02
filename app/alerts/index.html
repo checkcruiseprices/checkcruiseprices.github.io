@@ -37,7 +37,13 @@
     <h1>New Princess sign-up</h1>
     <p id="about" style="white-space:pre-line"></p>
     <a class="btn" id="openSailing">Open it in Cruise Prices</a>
+    <a class="btn second" id="sailingSignup" hidden>See the sign-up</a>
     <p class="muted">The page opens in the app and its prices are saved to the tracker. Wait for the green note. There's nothing else to tap.</p>
+  </section>
+  <section id="signup" hidden>
+    <h1>New sign-up</h1>
+    <p>Cruise Prices should open by itself. If it doesn't, tap the button.</p>
+    <a class="btn" id="openSignup">Open this sign-up</a>
   </section>
   <section id="install" hidden>
     <h1>Add this page to your Home Screen</h1>
@@ -130,13 +136,32 @@ function sailing() {
   if (page.origin !== "https://www.princess.com" || !page.pathname.startsWith("/cruise-search/")) return false;
   $("about").textContent = (q.get("about") || "").slice(0, 300);
   $("openSailing").href = "cruiseprices://check?page=" + encodeURIComponent(page.href);
+  const row = rowOf(q);
+  $("sailingSignup").hidden = !row;
+  if (row) $("sailingSignup").href = "cruiseprices://signup?row=" + row;
   show("sailing"); say("");
   return true;
 }
-addEventListener("hashchange", sailing);
+const rowOf = q => /^\d{1,6}$/.test(q.get("signup")) ? q.get("signup") : "";
+
+// Any other sign-up's alert: #signup=<its row in the tracker> or #lead=<a code>. Neither says who it is; the signed-in app looks it up.
+function signup() {
+  const q = new URLSearchParams(location.hash.slice(1)), row = rowOf(q), lead = /^[\w-]{16}$/.test(q.get("lead")) ? q.get("lead") : "";
+  if (!row && !lead) return false;
+  const link = "cruiseprices://signup?" + (row ? "row=" + row : "lead=" + lead);
+  $("openSignup").href = link;
+  show("signup"); say("");
+  history.replaceState(null, "", location.pathname);              // opening this page later shouldn't jump to the app again
+  const go = () => setTimeout(() => { location.href = link; }, 300);
+  if (document.visibilityState === "visible") go();
+  else document.addEventListener("visibilitychange", go, {once: true});
+  return true;
+}
+const fromAlert = () => sailing() || signup();
+addEventListener("hashchange", fromAlert);
 
 (async () => {
-  if (sailing()) return;
+  if (fromAlert()) return;
   const onHome = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
   if (!onHome || !("PushManager" in window) || !("serviceWorker" in navigator)) return show("install");
   try { await navigator.serviceWorker.register("sw.js"); reg = await navigator.serviceWorker.ready; }

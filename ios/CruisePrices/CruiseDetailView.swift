@@ -7,6 +7,8 @@ struct CruiseDetailView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     let row: Int
+    var new = false                     // from a sign-up's alert: the list may not have it yet
+    @State private var looked = false
     @State private var sheet: Sheet?
     @State private var asking: Question?
     @State private var busy = false
@@ -19,6 +21,16 @@ struct CruiseDetailView: View {
     var body: some View {
         if let c = store.cruises.first(where: { $0.row == row }) {
             content(c)
+        } else if new, !looked {
+            ProgressView("Getting this sign-up…").task { await store.find(row); looked = true }
+        } else if new {
+            ContentUnavailableView {
+                Label("Sign-up not found", systemImage: "questionmark.circle")
+            } description: {
+                Text(store.error ?? "It isn't in the tracker anymore.")
+            } actions: {
+                Button("Try again") { looked = false }
+            }
         } else {
             ContentUnavailableView("Not in the app", systemImage: "eye.slash", description: Text("You can bring it back in Settings."))
         }

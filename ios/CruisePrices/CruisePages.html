@@ -3,7 +3,7 @@
 <!-- The app's Cruises list and cruise page, since 1.17 its Updates, and since 1.19 its Questions. Merging a change to this file publishes it: phones load the newest copy from the
      public site (CruisePages.swift). Raise "made" with every change. "needs" is the lowest app build that can run it: raise it
      when the page asks the app for something new. No client data in here; the app hands it over on the phone. -->
-<meta name="made" content="8"><meta name="needs" content="16">
+<meta name="made" content="9"><meta name="needs" content="16">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>
 :root{color-scheme:light dark;--bg:#f2f2f7;--card:#fff;--text:#000;--line:#c6c6c8;--muted:#6c6c70;--faint:#c4c4c7;--brand:#0e6e7c;--good:#127845;--watch:#995900;--press:#e5e5ea}
@@ -278,6 +278,24 @@ function drawChart(c) {
   svg.onpointerup = svg.onpointercancel = svg.onpointerleave = () => { near.innerHTML = ""; when.textContent = chartText(c); };
 }
 
+// Everything someone entered on the sign-up form, [[question, answer]…] from the tracker. A new sign-up has it near the top.
+const answersPart = c => section("What they entered", (c.answers || []).map(([q, a]) => `<div class="r top"><div class="l s m">${esc(q.replace(`${c.line}: `, "").replace(/^./, x => x.toUpperCase()))}</div><div class="v s" style="max-width:55%">${esc(a)}</div></div>`));
+const isNew = c => { const t = Date.parse(((c.answers || []).find(x => x[0] === "Timestamp") || [])[1]?.split(",").slice(0, 2).join(",")); return Date.now() - t < 7 * 864e5; };
+
+// Someone from the price watch page, as the leads Sheet has them: [[column, text]…]
+function leadPage() {
+  const v = Object.fromEntries(S.lead), rest = S.lead.filter(([k]) => !["Name", "Email", "Phone", "Ship", "Line", "Sails", "Cabin", "Guests", "Price paid"].includes(k));
+  const copy = k => v[k] && `<button class="r fact" ${press(() => app("copy", {text: v[k]}))}><div>${k}</div><div class="v brand">${esc(v[k])} · Copy</div></button>`;
+  const paid = +String(v["Price paid"] || "").replace(/[$,]/g, "");
+  return [
+    `<div class="card head"><div class="ship" style="margin-top:0">${esc(v.Ship)}</div><div class="s">${esc(long(v.Sails || ""))}</div><div class="s m">${esc([v.Line, v.Cabin].filter(Boolean).join(" · "))}</div>
+      ${v["Wants a quote"] === "Yes" ? `<div class="badge t-good">Wants a quote</div>` : ""}</div>`,
+    section("Contact", [fact("Name", v.Name), copy("Email"), copy("Phone")]),
+    section("Booking", [fact("Cruise line", v.Line), fact("Ship", v.Ship), fact("Sails", v.Sails && `${long(v.Sails)}, ${away(v.Sails)}`), fact("Cabin", v.Cabin), fact("Guests", v.Guests), fact("Price paid", paid ? money(paid) : v["Price paid"] || "Not given")]),
+    section("Sign-up", rest.map(([k, t]) => fact(k, /^\d{4}-\d\d-\d\d$/.test(t) ? long(t) : t)), "From the price watch page. These are checked by hand, in the Price watch leads Sheet, so this isn't in the Cruises list."),
+  ].join("");
+}
+
 function cruisePage() {
   const c = S.cruises[0];
   if (!c) return `<div class="empty"><b>Not in the app</b>You can bring it back in Settings.</div>`;
@@ -290,11 +308,13 @@ function cruisePage() {
     !w && !c.stopped && !c.past && !c.other ? card([action("I repriced this", () => app("sheet", {name: "reprice"}))]) : "",
     power ? section("", [action("Open CruisingPower", () => app("safari", {url: "https://www.cruisingpower.com/", copy: c.resnum}))],
       c.resnum ? `Copies reservation ${c.resnum} and opens Safari, where your ${S.device} can fill in your sign-in.` : `Opens in Safari, where your ${S.device} can fill in your sign-in.`) : "",
+    isNew(c) ? answersPart(c) : "",
     chartPart(c), typesPart(c), roomsPart(c), datesPart(c),
     section("Booking", [fact("Guest", c.guest), fact("Status", S.booked[c.booked]), fact("Cruise line", c.line), fact("Ship", c.ship), fact("Sails", `${long(c.sail)}, ${away(c.sail)}`),
       fact("Nights", c.nights), fact("Room", x.roomText), fact("Party", x.party), fact("Discounts", x.discounts.join(", ")),
       !w && (!x.keyDates.length || full) && fact(c.final_payment_estimated ? "Final payment (estimate)" : "Final payment", c.final_payment && long(c.final_payment)),
       c.resnum && `<button class="r fact" ${press(() => app("copy", {text: c.resnum, say: "Reservation number copied."}))}><div>Reservation</div><div class="v brand">${esc(c.resnum)} · Copy</div></button>`]),
+    isNew(c) ? "" : answersPart(c),
     section("Alerts", [fact("Go to", c.email), fact("Copy to", c.also), fact("Alert on a drop of", c.drop), c.target != null && fact("Target price", money(c.target, c.currency)),
       c.daily && fact("Every morning", "Yes"), fact("Last alert", last && long(last)), fact("Last checked", c.checked ? long(c.checked) : "Not yet")]),
     section("", [action("Watch another cabin on this sailing", () => app("sheet", {name: "watch"}), {off: !x.known || c.past}),
@@ -570,7 +590,7 @@ function draw(state) {
   S = state;
   acts.length = 0;
   (S.cruises || []).forEach(wake);
-  const page = {list: listPage, finished: finishedPage, cruise: cruisePage, updates: updatesPage, update: updatePage, questions: questionsPage}[S.screen];
+  const page = {list: listPage, finished: finishedPage, cruise: cruisePage, updates: updatesPage, update: updatePage, questions: questionsPage, lead: leadPage}[S.screen];
   document.getElementById("main").innerHTML = (S.error ? `<div class="card"><div class="r watch">${esc(S.error)}</div></div>` : "") + page();
   if (S.screen === "cruise" && S.cruises[0]) drawChart(S.cruises[0]);
   return true;

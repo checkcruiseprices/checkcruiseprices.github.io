@@ -15,6 +15,12 @@ struct CruiseListView: View {
                 .navigationTitle("Cruises")
                 .navigationBarTitleDisplayMode(.inline)
                 .navigationDestination(for: Int.self) { CruiseDetailView(row: $0) }
+                .navigationDestination(for: SignUp.self) { s in
+                    switch s {
+                    case .row(let row): CruiseDetailView(row: row, new: true)
+                    case .lead(let ref): LeadView(ref: ref)
+                    }
+                }
                 .navigationDestination(for: Screen.self) { s in
                     switch s {
                     case .finished: page("finished").navigationTitle("Stopped and sailed").navigationBarTitleDisplayMode(.inline)
@@ -30,9 +36,17 @@ struct CruiseListView: View {
                 }
                 .sheet(isPresented: $adding) { AddWatchView(from: nil) }
         }
+        .onChange(of: store.signUp, initial: true) { _, s in          // a tapped alert, also one that started the app
+            guard let s else { return }
+            store.signUp = nil
+            adding = false
+            path = NavigationPath([s])
+        }
         #if DEBUG
         .onAppear {
             let a = CommandLine.arguments
+            if a.contains("signup") { path.append(SignUp.row(12)) }
+            if a.contains("lead") { path.append(SignUp.lead("demo")) }
             if a.contains("detail") { path.append(100001) }
             if a.contains("signal") { path.append(100002) }
             if a.contains("balcony") { path.append(100008) }
