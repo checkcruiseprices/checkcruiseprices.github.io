@@ -305,6 +305,11 @@ struct RoomChecksView: View {
                         if let p = c.roomPrice {
                             Text(Money.text(p, c.currency)).font(.headline.monospacedDigit())
                             if let s = c.saving { Text("\(Money.text(s, c.currency)) less").font(.subheadline.weight(.semibold)).foregroundStyle(Color.good) }
+                        } else if let k = c.pick {
+                            if let p = k.total {
+                                Text(Money.text(p, c.currency)).font(.headline.monospacedDigit())
+                                Text("\(k.similar ? "Similar room" : "Room price"), \(Day.short(k.day))").font(.subheadline).foregroundStyle(Color.secondary)
+                            }
                         } else if let p = c.price {
                             Text(Money.text(p, c.currency)).font(.headline.monospacedDigit())
                             Text("Lowest \(c.priceType)").font(.subheadline).foregroundStyle(Color.secondary)

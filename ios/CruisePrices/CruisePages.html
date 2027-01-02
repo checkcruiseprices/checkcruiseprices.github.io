@@ -3,7 +3,7 @@
 <!-- The app's Cruises list and cruise page, since 1.17 its Updates, and since 1.19 its Questions. Merging a change to this file publishes it: phones load the newest copy from the
      public site (CruisePages.swift). Raise "made" with every change. "needs" is the lowest app build that can run it: raise it
      when the page asks the app for something new. No client data in here; the app hands it over on the phone. -->
-<meta name="made" content="9"><meta name="needs" content="16">
+<meta name="made" content="10"><meta name="needs" content="16">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>
 :root{color-scheme:light dark;--bg:#f2f2f7;--card:#fff;--text:#000;--line:#c6c6c8;--muted:#6c6c70;--faint:#c4c4c7;--brand:#0e6e7c;--good:#127845;--watch:#995900;--press:#e5e5ea}
@@ -96,6 +96,11 @@ function listStatus(c) {
   const x = c.x, d = (t, cls = "m") => `<div class="s ${cls}">${esc(t)}</div>`;
   if (c.stopped || c.past) return d(c.stopped ? "Stopped" : "Sailed");
   if (x.saving) return d(`${money(x.saving, c.currency)} less`, "good b") + (asOf(c) ? d(`As of ${short(asOf(c))}`) : "");
+  if (x.pick) {
+    const k = x.pick, on = d(`${k.similar ? k.code || "Similar" : "Price"}, ${pickDay(k)}`);
+    if (k.total == null) return k.day ? d("Room not listed") + d(cap(pickDay(k))) : c.closed ? d("Not checked") : d("Check room", "watch b");
+    return (x.pickLess && !c.closed ? d(`${money(x.pickLess, c.currency)} less`, "watch b") : x.pickMore ? d(`${money(x.pickMore, c.currency)} more`) : "") + on;
+  }
   if (x.maybeSaving) return d("Check room", "watch b");
   if (x.roomPrice == null && c.price == null) {
     if (x.checkedRoom) return d(`${x.checkedRoom.similar ? "Similar," : "As of"} ${short(x.checkedRoom.day)}`);
@@ -109,7 +114,7 @@ function listStatus(c) {
 }
 
 function listRow(c) {
-  const x = c.x, p = x.roomPrice ?? c.price ?? x.checkedRoom?.total, left = until(c.final_payment);
+  const x = c.x, p = x.pick ? x.pick.total : x.roomPrice ?? c.price ?? x.checkedRoom?.total, left = until(c.final_payment);
   const due = c.booked === "deposit" && !c.stopped && !c.closed && left !== null && left >= 0 && left <= 30;
   const paid = c.paid != null ? `Paid ${money(c.paid, c.currency)}` : c.target != null ? `Target ${money(c.target, c.currency)}` : watching(c) ? "Not booked" : "Paid: not given";
   return `<button class="r go top" ${press(() => app("push", {screen: "cruise", row: c.row}))}><div class="l"><div class="b">${esc(c.ship || "Unfinished sign-up")}</div><div class="s">${esc(long(c.sail))}</div>
@@ -118,9 +123,22 @@ function listRow(c) {
     <div class="v keep st"><div class="b ${p == null ? "m" : ""}">${p == null ? "No price" : money(p, c.currency)}</div><div class="s m">${esc(paid)}</div>${listStatus(c)}</div></button>`;
 }
 
+// A guest who picked their cabin is never compared with a guarantee, where the line assigns it (Justin, Jan 2, 2027). `pick` from the
+// tracker is their own category's last known price or, if that isn't on sale, the cheapest category of the same kind of room.
+function pickedRoom(c) {
+  const k = c.x.roomPrice == null && !c.sold_out && c.pick;
+  c.x.pick = k || null;
+  if (!k) return;
+  const d = c.paid != null && k.total != null && c.comparable && !k.nonrefundable && !watching(c) ? c.paid - k.total : 0;
+  c.x.pickLess = d >= 1 ? d : 0;
+  c.x.pickMore = d <= -1 ? -d : 0;
+}
+const pickDay = k => k.day === S.today ? "today" : short(k.day);
+
 // Someone else's sign-up arrives marked stopped, so the app itself leaves it out of reminders, key dates and room checks. This puts
 // back what that hid, by the same rules as Models.swift.
 function wake(c) {
+  pickedRoom(c);
   if (!c.other) return;
   c.stopped = !!c.other_stopped;
   const x = c.x, w = watching(c), live = !c.stopped && !c.past, two = ["Neighborhood Balcony", "Ocean View Balcony"], note = c.note || "";
@@ -184,7 +202,21 @@ const finishedPage = () => section("", S.cruises.filter(c => !c.other && c.x.gro
 function headPart(c) {
   const x = c.x, p = x.roomPrice ?? c.price, m = v => money(v, c.currency), o = [];
   const say = (t, cls = "f m") => o.push(`<div class="${cls}">${esc(t)}</div>`);
-  if (p != null) {
+  if (x.pick) {
+    const k = x.pick, which = [k.name, k.code && `(${k.code})`].filter(Boolean).join(" "), on = k.day === S.today ? "today" : `on ${long(k.day)}`;
+    if (k.total == null) {
+      say(k.day ? "This room isn't on sale" : "Check this room's price", "b");
+      say(k.day ? `${c.line}'s page ${on} had no ${c.category ? `category ${c.category} or ` : ""}similar room where you choose the cabin.` : "This guest picked their cabin, so guarantee prices aren't compared. Tap See current price to get this room's price.");
+    } else {
+      say(k.similar ? `Cheapest similar room you can pick, ${on}, whole cabin` : `This room ${on}, whole cabin`, "s m");
+      say(m(k.total), "price");
+      if (x.pickLess) say(`${m(x.pickLess)} less than paid`, c.closed ? "s m" : "b watch");
+      else if (x.pickMore) say(`${m(x.pickMore)} more than paid`, "s m");
+      if (c.closed) say("Final payment has passed, so a lower price usually isn't refunded.", "s m");
+      if (k.similar) say(`${which}. ${c.category ? `Category ${c.category} isn't on the page, so this is the same kind of room in another category.` : "The booked category isn't known."} Guarantee prices are left out because this guest picked their cabin.`);
+      if (k.nonrefundable && c.comparable) say("That's a non-refundable price and this booking is refundable, so the two aren't compared.");
+    }
+  } else if (p != null) {
     say(c.signal && x.roomPrice == null ? `Lowest ${c.price_type} ${asOf(c) ? `on ${short(asOf(c))}` : "today"}, whole cabin` : c.stopped ? "Last price, whole cabin" : asOf(c) ? `Last price, ${short(asOf(c))}, whole cabin` : "Today, whole cabin", "s m");
     say(m(p), "price");
     if (x.saving) say(`${m(x.saving)} less than paid`, "b good");
@@ -195,11 +227,11 @@ function headPart(c) {
     say(`${x.checkedRoom.similar ? "A similar room" : "This room"} on ${long(x.checkedRoom.day)}, whole cabin`, "s m");
     say(m(x.checkedRoom.total), "price");
   } else say(x.otherBalcony ? "Check this room's price" : "No price today", "b");
-  if (x.otherBalcony && x.roomPrice == null) say(`Royal Caribbean's cheapest balcony today is a ${x.otherBalcony}, a different cabin type from this one. Tap See current price for today's ${c.price_type} prices.`);
-  if (c.signal && x.roomPrice == null && c.price != null) say(`${cap(c.your_room) || "This room"} is priced separately. This is the lowest ${c.price_type} rate, which often moves with it.`);
+  if (x.otherBalcony && x.roomPrice == null && !x.pick) say(`Royal Caribbean's cheapest balcony today is a ${x.otherBalcony}, a different cabin type from this one. Tap See current price for today's ${c.price_type} prices.`);
+  if (c.signal && x.roomPrice == null && c.price != null && !x.pick) say(`${cap(c.your_room) || "This room"} is priced separately. This is the lowest ${c.price_type} rate, which often moves with it.`);
   if (!c.comparable && !watching(c)) say("This booking is a different kind of fare from the public price, so the two aren't compared.");
-  const last = c.signal && !c.exact_today && c.exact != null ? ["This room's low", c.exact] : x.savedSoFar >= 1 ? ["Saved so far", x.savedSoFar] : ["At the start", c.first];
-  const stats = [["Paid", c.paid], ["Lowest seen", c.low], last].filter(s => s[1] != null);
+  const last = c.signal && !c.exact_today && c.exact != null ? ["This room's low", c.exact] : x.savedSoFar >= 1 ? ["Saved so far", x.savedSoFar] : ["At the start", c.picked ? null : c.first];
+  const stats = [["Paid", c.paid], ["Lowest seen", c.picked ? null : c.low], last].filter(s => s[1] != null);      // picked: those two are the guarantee's
   if (stats.length) o.push(`<div class="stats">${stats.map(([n, v]) => `<div><div class="f m">${n}</div><div class="s b">${m(v)}</div></div>`).join("")}</div>`);
   return `<div class="card head">${o.join("")}</div>`;
 }
@@ -252,12 +284,12 @@ function chartPart(c) {
   if (pts.length < 2) return "";
   return `<h2>Price history</h2><div class="card head"><div class="s m" id="when" aria-live="polite">${esc(chartText(c))}</div><svg id="chart" height="180" role="img" aria-label="Price history, from ${money(pts[0].p, c.currency)} to ${money(pts.at(-1).p, c.currency)}"></svg></div>`;
 }
-const chartText = c => c.signal ? `Lowest ${c.price_type} rate each day` : "Each day it was checked";
+const chartText = c => c.signal ? `Lowest ${c.price_type} rate each day${c.picked ? ", not this room's price" : ""}` : "Each day it was checked";
 
 function drawChart(c) {
   const svg = document.getElementById("chart");
   if (!svg) return;
-  const pts = c.history.map(h => ({t: utc(h.d), p: h.p, d: h.d})).filter(h => h.t !== null), W = svg.clientWidth, H = 180, R = 58, B = 20, paid = c.comparable ? c.paid : null;
+  const pts = c.history.map(h => ({t: utc(h.d), p: h.p, d: h.d})).filter(h => h.t !== null), W = svg.clientWidth, H = 180, R = 58, B = 20, paid = c.comparable && !c.picked ? c.paid : null;
   const all = pts.map(p => p.p).concat(paid ?? []), a = Math.min(...all), b = Math.max(...all), pad = Math.max((b - a) * .15, 20), lo = Math.max(0, a - pad), hi = b + pad;
   const t0 = pts[0].t, t1 = pts.at(-1).t, X = t => 2 + (t - t0) / (t1 - t0 || 1) * (W - R - 4), Y = p => 6 + (hi - p) / (hi - lo) * (H - B - 12);
   const step = [1, 2, 5].flatMap(k => [10, 100, 1000, 10000].map(m => k * m)).sort((x, y) => x - y).find(s => (hi - lo) / s <= 4) || 1e5;
