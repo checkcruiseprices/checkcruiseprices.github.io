@@ -49,7 +49,7 @@ enum Demo {
             cruise(100005, ["guest": "Lee Okafor", "ship": "Utopia of the Seas", "sail": day(40), "final_payment": day(-40), "closed": true, "price": 1390, "paid": 1250, "cabin": "Interior"]),
             cruise(100006, ["guest": "Kim Duarte", "ship": "Star of the Seas", "sail": day(330), "price": NSNull(), "sold_out": true,
                             "note": "not currently sold for this party/cabin · sailing since 2026-12-07"]),
-            cruise(12, ["mine": false, "imported": false, "email": "friend@example.com", "line": "Princess", "ship": "Star Princess", "cabin": "Mini-Suite", "adults": "", "guests": "3", "sail": day(143), "resnum": ""]),
+            cruise(12, ["mine": false, "imported": false, "email": "friend@example.com", "line": "Princess", "ship": "Star Princess", "cabin": "Mini-Suite", "adults": "", "guests": "3", "sail": day(143), "resnum": "", "answers": [["Timestamp", "Jan 1, 2027, 6:12 PM"], ["Email Address", "friend@example.com"], ["Cruise line", "Princess"]]]),
             cruise(100008, ["guest": "Robin Castellano", "ship": "Utopia of the Seas", "sail": day(90), "final_payment": day(45), "room": "Balcony – Ocean View Balcony (picked)", "category": "3D",
                             "price": NSNull(), "price_type": "Ocean View Balcony", "low": NSNull(), "first": NSNull(), "signal": true, "your_room": "your Ocean View Balcony", "paid": 3105,
                             "others": ["Interior": 2514.2, "Neighborhood Balcony": 2740.2, "Suite": 6490.3], "adults": "2", "kids": "9",
@@ -62,6 +62,9 @@ enum Demo {
             cruise(100007, ["stopped": true, "ship": "Explorer of the Seas"])]
         return try! JSONSerialization.data(withJSONObject: ["cruises": list])
     }()
+
+    static let lead = [["Signed up", "2027-01-01"], ["Status", "Watching"], ["Name", "Sam Rivera"], ["Email", "sam@example.com"], ["Phone", "555-0100"], ["Line", "Carnival"],
+                       ["Ship", "Mardi Gras"], ["Sails", "2027-10-02"], ["Cabin", "Interior"], ["Guests", "2"], ["Price paid", "1450"], ["Booked with", "Cruise line"], ["Wants a quote", "Yes"]]
 
     static let questions = QuestionList(questions: [
         Question(code: "A10", what: "Royal Caribbean: Allure of the Seas · sails Oct 3, 2027 · Balcony (2D) · 2 adult(s) + 2 children · fare+taxes $3,100.00",

@@ -85,6 +85,7 @@ struct Root: View {
         #endif
         .onOpenURL { url in                                          // a tapped alert
             if url.host() == "updates" { tab = "updates"; Task { await store.refreshUpdates() } }
+            if url.host() == "signup", store.signedIn, let s = SignUp(url) { tab = "cruises"; store.check = nil; store.signUp = s }
             if url.host() == "check", store.signedIn { store.check = PageToCheck(url) }
         }
         .fullScreenCover(item: $store.check) { CheckPageView(page: $0) }
