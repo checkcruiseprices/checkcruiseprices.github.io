@@ -111,6 +111,8 @@ jobs:
           shot phone "settings phone"
           shot signup "signup"
           shot lead "lead"
+          shot linked "linked"
+          WAIT=8 shot linked-later "linked later"
           shot updates "updates"
           shot update "updates update"
           shot update-cruise "updates update opened"

@@ -83,12 +83,23 @@ struct Root: View {
             (UIApplication.shared.connectedScenes.first as? UIWindowScene)?.requestGeometryUpdate(.iOS(interfaceOrientations: .landscapeRight))
         }
         #endif
-        .onOpenURL { url in                                          // a tapped alert
-            if url.host() == "updates" { tab = "updates"; Task { await store.refreshUpdates() } }
-            if url.host() == "signup", store.signedIn, let s = SignUp(url) { tab = "cruises"; store.check = nil; store.signUp = s }
-            if url.host() == "check", store.signedIn { store.check = PageToCheck(url) }
+        .onOpenURL(perform: follow)
+        #if DEBUG
+        .task {                      // follows a sign-up alert's link, at launch ("linked") or with another tab open ("linked later")
+            let a = CommandLine.arguments
+            guard a.contains("linked") else { return }
+            if a.contains("later") { tab = "settings"; try? await Task.sleep(for: .seconds(4)) }
+            follow(URL(string: "cruiseprices://signup?row=12")!)
         }
+        #endif
         .fullScreenCover(item: $store.check) { CheckPageView(page: $0) }
+    }
+
+    /// A link from the alerts page
+    private func follow(_ url: URL) {
+        if url.host() == "updates" { tab = "updates"; Task { await store.refreshUpdates() } }
+        if url.host() == "signup", store.signedIn, let s = SignUp(url) { tab = "cruises"; store.check = nil; store.signUp = s }
+        if url.host() == "check", store.signedIn { store.check = PageToCheck(url) }
     }
 
     private func load() async {
